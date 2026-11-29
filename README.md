@@ -7,7 +7,7 @@
 - 视觉风格：**Miuix / iOS / 0.9.0 液态玻璃 / MD3 Expressive 四皮肤**，设置内实时切换；Miuix 纯色 Monet，iOS Cupertino 玻璃，0.9.0 极光 + 悬浮胶囊，MD3E 官方 Material3 组件 + 动态取色 + 药丸导航
 - 数据：纯本地（Room + 私有目录图片），手动导出 ZIP
 
-**仓库**：https://github.com/chenzhizixin2010/wrongbook ｜ **官网**：https://chenzhizixin2010.github.io/wrongbook/ ｜ **当前版本**：v0.13.1
+**仓库**：https://github.com/chenzhizixin2010/wrongbook ｜ **官网**：https://chenzhizixin2010.github.io/wrongbook/ ｜ **当前版本**：v0.14.A01（Alpha）
 
 **版本计划**（设置 → 关于 → 测试版计划，默认 Beta）：
 
@@ -24,8 +24,8 @@ P0~P8 **功能全部落地**，编译与单元测试通过；真实模型链路�
 ```
 gradle :app:assembleDebug + :app:testDebugUnitTest
 -> BUILD SUCCESSFUL
--> 239 tests, 0 failures
--> app-debug.apk 72.2 MB（含 7.4MB 超分模型 + TFLite 运行时）
+-> 263 tests, 0 failures
+-> app-debug.apk 84.3 MB（含超分模型 + TFLite + ONNX Runtime）
 ```
 
 ## 界面
@@ -130,6 +130,15 @@ gradle :app:assembleDebug + :app:testDebugUnitTest
 | Groq / OpenRouter / Gemini | 有免费额度或 `:free` 模型 | 需外网 |
 
 ## 更新日志
+
+### v0.14.A01（Alpha）
+
+见 [`docs/release-notes/v0.14.A01.md`](docs/release-notes/v0.14.A01.md)。
+
+- **题库来源**：设置 → 数据 → 题库来源，登记 5 个外部题源（MathBank / 六科大礼包 / LiveK12Bench / EduData / phy-10k），带许可证与商用提示；支持「从文件导入 JSON」，按题干去重、单次上限 2000 道、学科与知识点自动建标签
+- **OCR 引擎可选 PaddleOCR**：设置 → OCR 引擎，PP-OCRv4（ONNX Runtime mobile，模型按需下载约 15MB）；缺模型或失败自动回落 ML Kit
+- **相机补光（闪光灯）**：取景页右下角「补光 开/关」，离开页面自动关手电
+- **修复**：拍照后视野变广（预览被裁、成片是整幅）——预览与拍照统一 4:3 且预览不裁切
 
 ### v0.13.1
 

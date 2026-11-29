@@ -1,6 +1,5 @@
 package com.chenzixin.wrongbook.di
 
-import com.chenzixin.wrongbook.data.ocr.MlKitOcrEngine
 import com.chenzixin.wrongbook.data.ocr.OcrEngine
 import com.chenzixin.wrongbook.data.remote.LlmClient
 import com.chenzixin.wrongbook.data.remote.OpenAiCompatLlmClient
@@ -13,6 +12,7 @@ import com.chenzixin.wrongbook.data.repository.SettingsRepositoryImpl
 import com.chenzixin.wrongbook.data.repository.TagRepository
 import com.chenzixin.wrongbook.data.repository.TagRepositoryImpl
 import dagger.Binds
+import dagger.Provides
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -42,7 +42,10 @@ abstract class RepositoryModule {
     @Singleton
     abstract fun bindLlmClient(impl: OpenAiCompatLlmClient): LlmClient
 
-    @Binds
-    @Singleton
-    abstract fun bindOcrEngine(impl: MlKitOcrEngine): OcrEngine
+    companion object {
+        // OCR 引擎按设置路由（ML Kit / PaddleOCR），所以这里用 Provides 而不是 Binds
+        @Provides
+        @Singleton
+        fun provideOcrEngine(impl: com.chenzixin.wrongbook.data.ocr.RoutingOcrEngine): OcrEngine = impl
+    }
 }

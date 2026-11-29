@@ -5,7 +5,10 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.LocalActivity
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -37,6 +40,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -301,6 +305,17 @@ private fun CameraSystemBars() {
     }
 }
 
+/**
+ * 预览与拍照必须用同一个长宽比。
+ *
+ * 之前只给拍照留了默认分辨率、预览却被 PreviewView 裁成填满屏幕，
+ * 于是「拍出来的比取景框里看到的更广」——用户感知就是「拍完视野从长焦变回主摄」。
+ * 4:3 是手机传感器原生幅面，两边都按它来：看到多少就拍到多少。
+ */
+private val PreviewCaptureSelector: ResolutionSelector = ResolutionSelector.Builder()
+    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+    .build()
+
 @Composable
 private fun CameraStage(
     stage: ScanViewModel.Stage,
@@ -311,20 +326,31 @@ private fun CameraStage(
     val c = MiuixTheme.colorScheme
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val previewView = remember { PreviewView(context) }
+    val previewView = remember {
+        PreviewView(context).apply {
+            // 不许裁：填满屏幕(FILL_CENTER)会裁掉边缘，拍出来却是整幅，视野就对不上了
+            scaleType = PreviewView.ScaleType.FIT_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .setResolutionSelector(PreviewCaptureSelector)
             .build()
     }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var hasFlash by remember { mutableStateOf(false) }
+    var torchOn by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val executor = ContextCompat.getMainExecutor(context)
         val provider = ProcessCameraProvider.getInstance(context).awaitResult(executor)
-        val preview = Preview.Builder().build().also {
-            it.setSurfaceProvider(previewView.surfaceProvider)
-        }
-        runCatching {
+        val preview = Preview.Builder()
+            .setResolutionSelector(PreviewCaptureSelector)
+            .build()
+            .also { it.setSurfaceProvider(previewView.surfaceProvider) }
+        val bound = runCatching {
             provider.unbindAll()
             provider.bindToLifecycle(
                 lifecycleOwner,
@@ -332,7 +358,14 @@ private fun CameraStage(
                 preview,
                 imageCapture,
             )
-        }
+        }.getOrNull()
+        camera = bound
+        hasFlash = bound?.cameraInfo?.hasFlashUnit() == true
+    }
+
+    // 离开相机页要关手电，否则一直亮着耗电
+    DisposableEffect(Unit) {
+        onDispose { runCatching { camera?.cameraControl?.enableTorch(false) } }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -385,6 +418,37 @@ private fun CameraStage(
     }
 
     CameraFrameOverlay()
+
+    // 补光：有闪光灯单元才出现；开的时候同时点手电，取景里立刻能看到效果
+    if (hasFlash) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(end = 22.dp, bottom = 46.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(
+                    if (torchOn) c.onSurface.copy(alpha = 0.92f) else c.background.copy(alpha = 0.42f),
+                )
+                .clickable(enabled = stage == ScanViewModel.Stage.Idle) {
+                    torchOn = !torchOn
+                    imageCapture.flashMode = if (torchOn) {
+                        ImageCapture.FLASH_MODE_ON
+                    } else {
+                        ImageCapture.FLASH_MODE_OFF
+                    }
+                    runCatching { camera?.cameraControl?.enableTorch(torchOn) }
+                }
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            WbText(
+                text = if (torchOn) "补光 开" else "补光 关",
+                fontSize = 12.sp,
+                color = if (torchOn) c.background else c.onSurface.copy(alpha = 0.9f),
+            )
+        }
+    }
 
     // 取景框提示
     Box(

@@ -29,6 +29,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.chenzixin.wrongbook.BuildConfig
 import com.chenzixin.wrongbook.data.prefs.ThemeMode
+import com.chenzixin.wrongbook.data.prefs.OcrEngineKind
 import com.chenzixin.wrongbook.data.prefs.UiStyle
 import com.chenzixin.wrongbook.domain.update.UpdateChannel
 import com.chenzixin.wrongbook.ui.component.ErrataMark
@@ -69,6 +70,7 @@ fun SettingsTabScreen(
     onOpenImport: () -> Unit,
     onOpenAboutDev: () -> Unit,
     onOpenGuide: () -> Unit,
+    onOpenBanks: () -> Unit,
 ) {
     val vm: SettingsViewModel = hiltViewModel()
     val profiles by vm.profiles.collectAsState()
@@ -81,6 +83,9 @@ fun SettingsTabScreen(
     val superResolution by vm.superResolution.collectAsState()
     val srInfo by vm.srInfo.collectAsState()
     val srTest by vm.srTest.collectAsState()
+    val ocrEngine by vm.ocrEngine.collectAsState()
+    val ppStatus by vm.ppStatus.collectAsState()
+    val ppBusy by vm.ppBusy.collectAsState()
     var showThemeDialog by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
     var showStyleDialog by remember { mutableStateOf(false) }
@@ -199,6 +204,42 @@ fun SettingsTabScreen(
         }
 
         WbSection(
+            header = "OCR 引擎",
+            footer = "PaddleOCR 需要先下载模型（约 15MB）；未下载或加载失败时会自动回退 ML Kit，扫描不会中断。",
+        ) {
+            OcrEngineKind.entries.forEach { kind ->
+                WbListRow(
+                    title = kind.label,
+                    subtitle = kind.summary,
+                    showDivider = true,
+                    onClick = { vm.setOcrEngine(kind) },
+                    trailing = {
+                        if (ocrEngine == kind) {
+                            WbIcon(
+                                imageVector = MiuixIcons.Ok,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = c.accent,
+                            )
+                        }
+                    },
+                )
+            }
+            WbListRow(
+                title = "PaddleOCR 模型",
+                subtitle = if (ppBusy) "$ppStatus（下载中，可返回，后台继续）" else ppStatus,
+                showDivider = true,
+                onClick = if (ppBusy) null else vm::downloadPpModels,
+            )
+            WbListRow(
+                title = "删除模型",
+                subtitle = "腾出约 15MB；删除后自动回退 ML Kit",
+                showDivider = false,
+                onClick = vm::deletePpModels,
+            )
+        }
+
+        WbSection(
             header = "图像增强",
             footer = "「题目详情 → 题目插图 → 高清重绘」会用模型把小图放大 4 倍（约 5–15 秒，看机型）；关掉则秒出。",
         ) {
@@ -230,6 +271,12 @@ fun SettingsTabScreen(
                 subtitle = "从 ZIP 恢复或迁移到新机，自动跳过重复题",
                 showDivider = true,
                 onClick = onOpenImport,
+            )
+            WbListRow(
+                title = "题库来源",
+                subtitle = "从 MathBank / LiveK12Bench / EduData 等外部题库导入题目",
+                showDivider = true,
+                onClick = onOpenBanks,
             )
             WbListRow(
                 title = "重新处理题目图片",

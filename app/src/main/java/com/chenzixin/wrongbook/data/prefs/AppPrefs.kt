@@ -28,6 +28,7 @@ class AppPrefs @Inject constructor(
     private val guideSeenKey = booleanPreferencesKey("guide_seen")
     private val aiSearchKey = booleanPreferencesKey("ai_web_search")
     private val srKey = booleanPreferencesKey("super_resolution")
+    private val ocrEngineKey = stringPreferencesKey("ocr_engine")
 
     /** 是否播放开屏动画，默认开。 */
     val splashEnabled: Flow<Boolean> = context.appDataStore.data.map { it[splashKey] ?: true }
@@ -52,6 +53,11 @@ class AppPrefs @Inject constructor(
      */
     val superResolution: Flow<Boolean> = context.appDataStore.data.map { it[srKey] ?: true }
 
+    /** OCR 引擎，默认 ML Kit（离线可用）。 */
+    val ocrEngine: Flow<OcrEngineKind> = context.appDataStore.data.map {
+        OcrEngineKind.fromKey(it[ocrEngineKey])
+    }
+
     /**
      * 是否已经看过首次使用的用户指南，默认 false。
      *
@@ -69,6 +75,10 @@ class AppPrefs @Inject constructor(
 
     suspend fun setAiWebSearch(value: Boolean) {
         context.appDataStore.edit { it[aiSearchKey] = value }
+    }
+
+    suspend fun setOcrEngine(kind: OcrEngineKind) {
+        context.appDataStore.edit { it[ocrEngineKey] = kind.name }
     }
 
     suspend fun setSuperResolution(value: Boolean) {

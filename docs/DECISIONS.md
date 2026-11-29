@@ -272,3 +272,16 @@
 | D62 | **渲染器装配失败要降级，不能崩页面** | `MarkdownText` 把 `Markwon.builder()...build()` 包进 `runCatching`，失败时直接把原文塞进 TextView。同类插件装配错误以后只会「公式变成源码」，不会闪退 |
 | D63 | **自检要按生产同一条路径跑并给出可诊断的结果** | 超分自检最初给 1 块预算，而 128×128 输入按 112 步长会切 4 块，于是误报「推理没结果」。现在 `upscale` 返回 sealed 结果（Done / Skipped(reason) / Failed(msg)），自检如实报块数与平均耗时 |
 | D64 | **重处理图片禁止「先删后改名」，缩略图路径要按扩展名推导** | `replace(".webp", "_thumb.webp")` 对 `.jpg/.png` 老图会得到与主图相同的路径，拿 200px 缩略图覆盖主图；改名失败还会把原图删掉。现在：先验证新图能解码 → 原子替换（失败则覆盖写）→ 缩略图路径与主图同名就跳过 |
+
+---
+
+## 4.11 0.14.A01：相机取景、PaddleOCR、外部题源（2026-11-29）
+
+| # | 决策 | 说明 |
+| --- | --- | --- |
+| D65 | **预览与拍照必须共用同一个 ResolutionSelector（4:3），预览不裁** | 只给拍照默认分辨率、预览被 `PreviewView` 裁成填满屏幕时，成片会比取景框多一圈，用户感知就是「拍完从长焦跳到主摄」。两处相机（扫描、答案）都统一：`RATIO_4_3_FALLBACK_AUTO_STRATEGY` + `FIT_CENTER` |
+| D66 | **PaddleOCR 用 ONNX Runtime mobile + 按需下载模型，不用 Paddle-Lite** | Paddle-Lite 不在 Maven（只能手工塞 .so）；完整版 ORT AAR 56MB 会把 APK 撑爆，mobile 版 6.9MB 够用（PP-OCRv4 的算子都在子集里）。模型（det 4.5MB / rec 10.4MB / 字表 66KB）首次使用时从 hf-mirror 下载，失败回落 huggingface.co |
+| D67 | **OCR 引擎可切换，但缺模型必须回落 ML Kit** | 用户可能只下载了一半模型或被限流；扫描入库是核心链路，任何时候都不能因为选了个没准备好的引擎而不可用 |
+| D68 | **PP-OCR 的分块/阈值/CTC 解码抽成纯函数并单测** | 尺寸要对齐 32 的倍数、框要按 `area*ratio/perimeter` 外扩、CTC 要跳过 blank 与重复。这些肉眼很难发现错，必须用测试钉住 |
+| D69 | **外部题库只登记来源 + 导入用户自己下载的 JSON，不内置任何题目** | MathBank 是 AGPL-3.0、LiveK12Bench/EduData 是 CC-BY-NC-4.0，既不能随包分发也不能商用；EduData 还有 9.8 万题、上百 MB。界面上显式标注许可证与「仅个人学习」 |
+| D70 | **题库导入按题干去重、单次上限 2000 道、来源记进 `source=BANK:<id>`** | 反复导入不翻倍；整包 9.8 万题会卡死列表与事务；记来源便于以后按来源批量清理 |

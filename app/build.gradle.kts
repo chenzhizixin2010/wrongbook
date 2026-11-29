@@ -19,8 +19,8 @@ android {
         applicationId = "com.chenzixin.wrongbook"
         minSdk = 24
         targetSdk = 37
-        versionCode = 17
-        versionName = "0.13.1"
+        versionCode = 18
+        versionName = "0.14.A01"
 
         // 更新源：仓库信息与镜像前缀。owner/repo 也可以在设置页里改。
         buildConfigField("String", "GITHUB_OWNER", "\"chenzhizixin2010\"")
@@ -140,6 +140,9 @@ dependencies {
 
     // 超分推理（题目插图「高清重绘」用，模型内置在 assets/models）
     implementation(libs.tensorflow.lite)
+
+    // PaddleOCR（PP-OCRv4）ONNX 推理；模型按需下载，不内置
+    implementation(libs.onnxruntime.mobile)
 
     // 网络与序列化（P1 起使用）
     implementation(libs.okhttp)

@@ -36,6 +36,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.chenzixin.wrongbook.BuildConfig
+import com.chenzixin.wrongbook.feature.bank.BankSourcesScreen
 import com.chenzixin.wrongbook.feature.chat.ChatSessionScreen
 import com.chenzixin.wrongbook.feature.chat.ChatTabScreen
 import com.chenzixin.wrongbook.feature.detail.QuestionDetailScreen
@@ -112,6 +113,7 @@ object Routes {
     const val IMPORT = "settings/import"
     const val ABOUT_DEV = "settings/about"
     const val GUIDE = "settings/guide"
+    const val BANKS = "settings/banks"
 }
 
 /** 5 个主 Tab，图标全部来自 Miuix 图标库。 */
@@ -312,6 +314,7 @@ fun AppNavHost() {
                             onOpenExport = { navController.navigate(Routes.EXPORT) },
                             onOpenImport = { navController.navigate(Routes.IMPORT) },
                             onOpenGuide = { navController.navigate(Routes.GUIDE) },
+                            onOpenBanks = { navController.navigate(Routes.BANKS) },
                         )
                     }
                 }
@@ -388,6 +391,10 @@ fun AppNavHost() {
                         ImportScreen(onBack = { navController.popBackStack() })
                     }
                 }
+                composable(Routes.BANKS) {
+                    BankSourcesScreen(onBack = { navController.popBackStack() })
+                }
+
                 composable(Routes.GUIDE) {
                     WbRoute {
                         UserGuideScreen(

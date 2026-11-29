@@ -9,6 +9,8 @@ import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
@@ -138,6 +140,10 @@ fun AnswerCameraDialog(
     }
 }
 
+private val PreviewCaptureSelector: ResolutionSelector = ResolutionSelector.Builder()
+    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+    .build()
+
 /** 取景 + 快门 + 顶部返回；相机不可用时静默失败（用户还能走相册）。 */
 @Composable
 private fun CameraLayer(
@@ -149,10 +155,17 @@ private fun CameraLayer(
     val context = LocalContext.current
     val c = MiuixTheme.colorScheme
     val lifecycleOwner = LocalLifecycleOwner.current
-    val previewView = remember { PreviewView(context) }
+    // 和扫描页同一条规矩：预览不裁、和拍照用同一个 4:3，免得拍出来比看到的更广
+    val previewView = remember {
+        PreviewView(context).apply {
+            scaleType = PreviewView.ScaleType.FIT_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
     val imageCapture = remember {
         ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setResolutionSelector(PreviewCaptureSelector)
             .build()
     }
     var provider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
@@ -169,7 +182,10 @@ private fun CameraLayer(
                 bound.bindToLifecycle(
                     lifecycleOwner,
                     CameraSelector.DEFAULT_BACK_CAMERA,
-                    Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) },
+                    Preview.Builder()
+                        .setResolutionSelector(PreviewCaptureSelector)
+                        .build()
+                        .also { it.setSurfaceProvider(previewView.surfaceProvider) },
                     imageCapture,
                 )
             }

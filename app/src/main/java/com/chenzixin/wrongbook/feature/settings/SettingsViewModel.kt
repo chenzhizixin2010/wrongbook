@@ -25,6 +25,7 @@ class SettingsViewModel @Inject constructor(
     private val maintenance: ImageMaintenance,
     private val appPrefs: com.chenzixin.wrongbook.data.prefs.AppPrefs,
     private val superResolutionEngine: com.chenzixin.wrongbook.data.ml.SuperResolutionEngine,
+    private val ppModels: com.chenzixin.wrongbook.data.ocr.PpOcrModelStore,
 ) : ViewModel() {
 
     val splashEnabled: StateFlow<Boolean> = appPrefs.splashEnabled.stateIn(
@@ -46,6 +47,64 @@ class SettingsViewModel @Inject constructor(
 
     fun setUpdateChannel(channel: com.chenzixin.wrongbook.domain.update.UpdateChannel) {
         viewModelScope.launch { appPrefs.setUpdateChannel(channel) }
+    }
+
+    // ---------------------------------------------------------------- OCR 引擎
+
+    val ocrEngine: StateFlow<com.chenzixin.wrongbook.data.prefs.OcrEngineKind> =
+        appPrefs.ocrEngine.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = com.chenzixin.wrongbook.data.prefs.OcrEngineKind.MLKIT,
+        )
+
+    private val _ppStatus = MutableStateFlow("检查中…")
+    val ppStatus: StateFlow<String> = _ppStatus.asStateFlow()
+
+    private val _ppBusy = MutableStateFlow(false)
+    val ppBusy: StateFlow<Boolean> = _ppBusy.asStateFlow()
+
+    init {
+        refreshPpStatus()
+    }
+
+    fun setOcrEngine(kind: com.chenzixin.wrongbook.data.prefs.OcrEngineKind) {
+        viewModelScope.launch {
+            appPrefs.setOcrEngine(kind)
+            if (kind == com.chenzixin.wrongbook.data.prefs.OcrEngineKind.PADDLE) refreshPpStatus()
+        }
+    }
+
+    fun refreshPpStatus() {
+        viewModelScope.launch {
+            val status = runCatching { ppModels.status() }.getOrNull()
+            _ppStatus.value = when {
+                status == null -> "状态未知"
+                status.ready -> "已就绪 · ${status.bytes / 1024 / 1024} MB"
+                else -> "未下载：${status.missing.joinToString("、")}"
+            }
+        }
+    }
+
+    fun downloadPpModels() {
+        if (_ppBusy.value) return
+        _ppBusy.value = true
+        viewModelScope.launch {
+            when (val r = ppModels.download { done, total, label ->
+                _ppStatus.value = "$label（$done/$total）"
+            }) {
+                is WbResult.Ok -> refreshPpStatus()
+                is WbResult.Err -> _ppStatus.value = r.message
+            }
+            _ppBusy.value = false
+        }
+    }
+
+    fun deletePpModels() {
+        viewModelScope.launch {
+            runCatching { ppModels.deleteAll() }
+            refreshPpStatus()
+        }
     }
 
     // ---------------------------------------------------------------- 超分模型
