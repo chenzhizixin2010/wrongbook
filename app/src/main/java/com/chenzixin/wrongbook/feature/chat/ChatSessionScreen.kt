@@ -74,6 +74,9 @@ fun ChatSessionScreen(
 ) {
     val session by vm.session.collectAsState()
     val messages by vm.messages.collectAsState()
+
+    // 从「AI 讲解」跳进来时会话里已有一条用户消息，这里触发首次生成
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.autoReplyIfPending() }
     val streaming by vm.streaming.collectAsState()
     val thinking by vm.thinking.collectAsState()
     val status by vm.status.collectAsState()

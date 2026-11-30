@@ -151,82 +151,112 @@ class ChatSessionViewModel @Inject constructor(
             }
 
             chatRepo.appendMessage(sessionId, "user", input, imagePaths)
+            streamReply(active, input, imagePaths, renameWith = input)
+        }
+    }
 
-            val imageBase64 = imagePaths.mapNotNull { imageStore.readBase64(it) }
+    /**
+     * 从别处带着问题跳进来（错题详情 →「AI 讲解」/「AI 整理」）时，会话里已经落了一条用户消息，
+     * 但没人触发回复 —— 以前必须自己再发一句才动，就是这里缺的一步。
+     *
+     * 只在「会话里恰好一条用户消息」时补：正常聊天不会重复触发；
+     * 上次生成失败/被杀进程留下的半截会话，重新进来也会自动接上。
+     */
+    fun autoReplyIfPending() {
+        if (isGenerating) return
+        job = viewModelScope.launch {
+            val list = chatRepo.messagesOnce(sessionId)
+            if (list.size != 1 || list.first().role != "user") return@launch
+            val active = settings.resolveActive()
+            if (active == null) {
+                _status.value = LlmErrors.NO_KEY
+                return@launch
+            }
+            streamReply(active, list.first().content, emptyList(), renameWith = null)
+        }
+    }
 
-            val history = chatRepo.messagesOnce(sessionId)
-                .dropLast(1) // 去掉刚落库的这一条，后面单独作为 incoming
-                // 历史消息只带文字：每轮都重发图片既贵又容易超限
-                .map { ChatMsg(it.role, it.content) }
+    /** 流式生成：用户消息已经落库，这里只负责拉流、按需续写、把结果落库。 */
+    private suspend fun streamReply(
+        active: SettingsRepository.ActiveProfile,
+        input: String,
+        imagePaths: List<String>,
+        renameWith: String?,
+    ) {
+        val imageBase64 = imagePaths.mapNotNull { imageStore.readBase64(it) }
 
-            val context = if (ChatContextBuilder.needsSummary(history)) {
-                val older = history.dropLast(ChatContextBuilder.MAX_HISTORY)
-                val recent = history.takeLast(ChatContextBuilder.MAX_HISTORY).toMutableList()
-                summarize(active, older)?.let { summary ->
-                    recent.add(0, ChatMsg.system("以下是更早对话的摘要，供你参考：\n$summary"))
+        val history = chatRepo.messagesOnce(sessionId)
+            .dropLast(1) // 去掉刚落库的这一条，后面单独作为 incoming
+            // 历史消息只带文字：每轮都重发图片既贵又容易超限
+            .map { ChatMsg(it.role, it.content) }
+
+        val context = if (ChatContextBuilder.needsSummary(history)) {
+            val older = history.dropLast(ChatContextBuilder.MAX_HISTORY)
+            val recent = history.takeLast(ChatContextBuilder.MAX_HISTORY).toMutableList()
+            summarize(active, older)?.let { summary ->
+                recent.add(0, ChatMsg.system("以下是更早对话的摘要，供你参考：\n$summary"))
+            }
+            ChatContextBuilder.build(recent, ChatMsg.user(input, imageBase64))
+        } else {
+            ChatContextBuilder.build(history, ChatMsg.user(input, imageBase64))
+        }
+
+        _streaming.value = ""
+        _thinking.value = ""
+        val buffer = StringBuilder()
+        val thoughts = StringBuilder()
+        var truncated = false
+        try {
+            llm.stream(active.profile, active.apiKey, context).collect { chunk ->
+                if (chunk.finishReason == "length") truncated = true
+                if (chunk.reasoningDelta.isNotEmpty()) {
+                    thoughts.append(chunk.reasoningDelta)
+                    _thinking.value = thoughts.toString()
                 }
-                ChatContextBuilder.build(recent, ChatMsg.user(input, imageBase64))
-            } else {
-                ChatContextBuilder.build(history, ChatMsg.user(input, imageBase64))
+                if (chunk.delta.isNotEmpty()) {
+                    if (thoughts.isNotEmpty()) _thinking.value = ""
+                    buffer.append(chunk.delta)
+                    _streaming.value = buffer.toString()
+                }
             }
 
-            _streaming.value = ""
-            _thinking.value = ""
-            val buffer = StringBuilder()
-            val thoughts = StringBuilder()
-            var truncated = false
-            try {
-                llm.stream(active.profile, active.apiKey, context).collect { chunk ->
-                    if (chunk.finishReason == "length") truncated = true
-                    if (chunk.reasoningDelta.isNotEmpty()) {
-                        thoughts.append(chunk.reasoningDelta)
-                        _thinking.value = thoughts.toString()
-                    }
-                    if (chunk.delta.isNotEmpty()) {
-                        if (thoughts.isNotEmpty()) _thinking.value = ""
-                        buffer.append(chunk.delta)
-                        _streaming.value = buffer.toString()
-                    }
-                }
-
-                // 被输出上限截断：自动续写一次，把后半段接上
-                if (truncated && buffer.isNotEmpty() && !userStopped) {
-                    val followUp = context + listOf(
-                        ChatMsg.assistant(buffer.toString()),
-                        ChatMsg.user("请从断开的地方继续写完，不要重复已经给出的内容，也不要重新开头。"),
-                    )
-                    runCatching {
-                        llm.stream(active.profile, active.apiKey, followUp).collect { chunk ->
-                            if (chunk.delta.isNotEmpty()) {
-                                buffer.append(chunk.delta)
-                                _streaming.value = buffer.toString()
-                            }
+            // 被输出上限截断：自动续写一次，把后半段接上
+            if (truncated && buffer.isNotEmpty() && !userStopped) {
+                val followUp = context + listOf(
+                    ChatMsg.assistant(buffer.toString()),
+                    ChatMsg.user("请从断开的地方继续写完，不要重复已经给出的内容，也不要重新开头。"),
+                )
+                runCatching {
+                    llm.stream(active.profile, active.apiKey, followUp).collect { chunk ->
+                        if (chunk.delta.isNotEmpty()) {
+                            buffer.append(chunk.delta)
+                            _streaming.value = buffer.toString()
                         }
                     }
                 }
-
-                if (buffer.isNotEmpty()) {
-                    chatRepo.appendMessage(sessionId, "assistant", buffer.toString())
-                }
-            } catch (e: LlmException) {
-                _status.value = e.userMessage
-                // 已经吐出来的内容不要丢，落库后用户还能看到
-                if (buffer.isNotEmpty()) {
-                    chatRepo.appendMessage(sessionId, "assistant", buffer.toString())
-                }
-            } catch (t: Throwable) {
-                if (t is kotlinx.coroutines.CancellationException) throw t
-                _status.value = "生成失败：${t.message ?: "未知错误"}"
-            } finally {
-                _streaming.value = null
-                _thinking.value = ""
-                job = null
             }
 
-            // 首轮结束后用首句当标题
-            if (chatRepo.messagesOnce(sessionId).size <= 2) {
-                chatRepo.renameSession(sessionId, input.take(20))
+            if (buffer.isNotEmpty()) {
+                chatRepo.appendMessage(sessionId, "assistant", buffer.toString())
             }
+        } catch (e: LlmException) {
+            _status.value = e.userMessage
+            // 已经吐出来的内容不要丢，落库后用户还能看到
+            if (buffer.isNotEmpty()) {
+                chatRepo.appendMessage(sessionId, "assistant", buffer.toString())
+            }
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            _status.value = "生成失败：${t.message ?: "未知错误"}"
+        } finally {
+            _streaming.value = null
+            _thinking.value = ""
+            job = null
+        }
+
+        // 首轮结束后用首句当标题
+        if (renameWith != null && chatRepo.messagesOnce(sessionId).size <= 2) {
+            chatRepo.renameSession(sessionId, renameWith.take(20))
         }
     }
 

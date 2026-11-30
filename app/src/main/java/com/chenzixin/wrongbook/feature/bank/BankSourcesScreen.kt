@@ -103,6 +103,7 @@ fun BankSourcesScreen(
     val context = LocalContext.current
     val colors = wbColors()
     var selected by remember { mutableStateOf(BankSources.all.first()) }
+    var asking by remember { mutableStateOf<BankSource?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -124,6 +125,37 @@ fun BankSourcesScreen(
             return@rememberLauncherForActivityResult
         }
         vm.importJson(text, selected.id)
+    }
+
+    // 点来源 = 选中它作为导入目标，同时问一句要不要去项目主页（避免静默跳浏览器）
+    asking?.let { source ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { asking = null },
+            title = { androidx.compose.material3.Text(source.name) },
+            text = {
+                androidx.compose.material3.Text(
+                    "已选为导入目标。要现在用浏览器打开项目主页吗？\n\n${source.url}",
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    asking = null
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                Uri.parse(source.url),
+                            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }) { androidx.compose.material3.Text("前往主页") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { asking = null }) {
+                    androidx.compose.material3.Text("留在这里")
+                }
+            },
+        )
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -149,8 +181,11 @@ fun BankSourcesScreen(
                     WbListRow(
                         title = source.name,
                         subtitle = "${source.subtitle}\n${source.note}",
-                        showDivider = true,
-                        onClick = { selected = source },
+                        showDivider = source != BankSources.all.last(),
+                        onClick = {
+                            selected = source
+                            asking = source
+                        },
                         trailing = {
                             WbBadge(
                                 text = source.license,
@@ -159,21 +194,6 @@ fun BankSourcesScreen(
                         },
                     )
                 }
-                WbListRow(
-                    title = "打开来源页面",
-                    subtitle = selected.url,
-                    showDivider = false,
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    Uri.parse(selected.url),
-                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
-                    },
-                )
             }
 
             WbSection(header = "导入", footer = "只认 JSON：题干、选项、答案、解析、学科、知识点会自动识别；按题干去重。") {
