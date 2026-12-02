@@ -305,3 +305,7 @@ gradle :app:assembleDebug :app:testDebugUnitTest
 > **Alpha 的包不在主仓库**：发到 `chenzhizixin2010/wrongbook-alpha`（只有 Release，不含源码），
 > 由 `.github/workflows/alpha.yml` 发布，需要仓库 Secret `ALPHA_TOKEN`（对该仓库有 contents:write 的 PAT）。
 > 主仓库的 `release.yml` 显式跳过 `.A` 的 tag，两条链路互不覆盖。
+>
+> **当前 Alpha 采用「人工发布」**：`alpha.yml` 只负责构建 + 上传 workflow artifact（token 没配时不会失败），
+> 真正发布由 `python scripts/publish-alpha.py 0.14.A01` 完成（需要 `GITHUB_TOKEN` 环境变量，
+> 该 token 对 `wrongbook-alpha` 有 contents:write）。发布后核对 Release 里有 APK、且 `prerelease=true`。

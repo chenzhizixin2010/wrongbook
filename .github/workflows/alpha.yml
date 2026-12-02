@@ -96,30 +96,38 @@ jobs:
             echo "custom=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # 先自检 secret：失败原因要能一眼看出来（不打印 token 内容，只打印长度与访问结果）
-      - name: Check ALPHA_TOKEN
+      # APK 一律先作为 workflow artifact 留档：即使没人配 token，构建产物也不会丢
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wrongbook-${{ github.ref_name }}
+          path: dist/*.apk
+          retention-days: 30
+
+      # 跨仓库发布需要 PAT（默认 GITHUB_TOKEN 只能操作本仓库）。
+      # 没配就跳过、不把流水线刷成红的；配好了就自动发。
+      - name: Probe ALPHA_TOKEN
+        id: probe
         env:
           TOKEN: ${{ secrets.ALPHA_TOKEN }}
-          ALPHA_REPO: ${{ env.ALPHA_REPO }}
         run: |
-          set -e
           if [ -z "$TOKEN" ]; then
-            echo "::error::secret ALPHA_TOKEN 为空：检查名字是否拼对、是不是加在了 Repository secrets（不是 Variables / Environment）"
-            exit 1
+            echo "usable=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置 ALPHA_TOKEN，跳过自动发布；APK 见本次运行的 Artifacts"
+            exit 0
           fi
-          echo "ALPHA_TOKEN 长度: ${#TOKEN}"
-          code=$(curl -s -o /tmp/repo.json -w '%{http_code}' \
-            -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$ALPHA_REPO")
-          echo "GET $ALPHA_REPO -> $code"
-          head -c 300 /tmp/repo.json; echo
-          if [ "$code" != "200" ]; then
-            echo "::error::这把 token 访问不了 $ALPHA_REPO（HTTP $code）：fine-grained token 要把该仓库加进 Repository access，并勾 Contents: Read and write"
-            exit 1
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
+            "https://api.github.com/repos/${{ env.ALPHA_REPO }}")
+          echo "GET ${{ env.ALPHA_REPO }} -> $code"
+          if [ "$code" = "200" ]; then
+            echo "usable=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "usable=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::token 访问不了 alpha 仓库（HTTP $code），跳过自动发布"
           fi
 
-      # 发布到独立仓库：这里必须用 PAT（默认 GITHUB_TOKEN 只对本仓库有权限）
       - name: Publish to alpha repo
+        if: ${{ steps.probe.outputs.usable == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
           repository: ${{ env.ALPHA_REPO }}
