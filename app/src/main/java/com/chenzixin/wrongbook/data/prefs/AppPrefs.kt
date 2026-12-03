@@ -88,9 +88,4 @@ class AppPrefs @Inject constructor(
     suspend fun markGuideSeen() {
         context.appDataStore.edit { it[guideSeenKey] = true }
     }
-
-    /** 设置 → 使用手册 → 重看快速引导。 */
-    suspend fun resetGuideSeen() {
-        context.appDataStore.edit { it[guideSeenKey] = false }
-    }
 }

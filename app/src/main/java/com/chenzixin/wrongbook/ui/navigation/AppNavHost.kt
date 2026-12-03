@@ -43,7 +43,9 @@ import com.chenzixin.wrongbook.feature.detail.QuestionDetailScreen
 import com.chenzixin.wrongbook.feature.export.ExportScreen
 import com.chenzixin.wrongbook.feature.export.ImportScreen
 import com.chenzixin.wrongbook.feature.generate.GenerateScreen
-import com.chenzixin.wrongbook.feature.guide.FirstRunGuide
+import com.chenzixin.wrongbook.feature.guide.GuideTourOverlay
+import com.chenzixin.wrongbook.feature.guide.GuideTourRoute
+import com.chenzixin.wrongbook.feature.guide.GuideTourSteps
 import com.chenzixin.wrongbook.feature.guide.GuideViewModel
 import com.chenzixin.wrongbook.feature.guide.UserGuideScreen
 import com.chenzixin.wrongbook.feature.home.HomeTabScreen
@@ -67,6 +69,7 @@ import com.chenzixin.wrongbook.ui.component.WbSurface
 import com.chenzixin.wrongbook.ui.component.WbText
 import com.chenzixin.wrongbook.ui.theme.wbColors
 import com.chenzixin.wrongbook.ui.theme.wbUiStyle
+import com.chenzixin.wrongbook.ui.tutorial.tutorialAnchor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -178,19 +181,40 @@ fun AppNavHost() {
     val updateState by updateVm.state.collectAsState()
     val guideVm: GuideViewModel = hiltViewModel()
     val guideSeen by guideVm.guideSeen.collectAsState()
-    val showFirstRunGuide = guideSeen == false
+    val showTour by guideVm.showTour.collectAsState()
+    val tourStep by guideVm.stepIndex.collectAsState()
     val style = wbUiStyle()
     val ios = style == UiStyle.IOS
     val v090 = style == UiStyle.V090
     val md3e = style == UiStyle.MD3E
     val c = wbColors()
+
+    fun navigateTopLevel(route: String) {
+        if (navController.currentDestination?.route == route) return
+        navController.navigate(route) {
+            popUpTo(navController.graph.startDestinationId) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     LaunchedEffect(Unit) {
         // 等开屏淡出后再查更新，避免「建议更新」弹窗压在品牌页上。
         delay(1_650)
-        // 首次启动先看引导，这一轮不查更新，避免弹窗打断引导；
+        // 首次启动先看教学，这一轮不查更新，避免弹窗打断教学；
         // 老用户（guide_seen 已为 true）照常静默检查。
         val seen = guideVm.guideSeen.filterNotNull().first()
         if (seen) updateVm.checkOnce()
+    }
+
+    // 每一步开始前先把页面准备好，保证高亮控件一定在当前屏幕上。
+    LaunchedEffect(showTour, tourStep) {
+        if (!showTour) return@LaunchedEffect
+        val route = GuideTourSteps.all.getOrNull(tourStep)
+            ?.prepareRoute
+            ?.toNavRoute()
+            ?: return@LaunchedEffect
+        navigateTopLevel(route)
     }
 
     WbScreenBackground {
@@ -245,6 +269,7 @@ fun AppNavHost() {
                     NavigationBar {
                         WbTabs.forEach { tab ->
                             NavigationBarItem(
+                                modifier = Modifier.tutorialAnchor("tab.${tab.route}"),
                                 selected = currentRoute == tab.route,
                                 onClick = {
                                     if (currentRoute != tab.route) {
@@ -399,9 +424,9 @@ fun AppNavHost() {
                     WbRoute {
                         UserGuideScreen(
                             onBack = { navController.popBackStack() },
-                            onReplayIntro = {
-                                guideVm.resetSeen()
+                            onStartTour = {
                                 navController.popBackStack()
+                                guideVm.startTour()
                             },
                         )
                     }
@@ -409,7 +434,7 @@ fun AppNavHost() {
             }
 
             val info = updateState.info
-            if (updateState.showDialog && info != null) {
+            if (updateState.showDialog && info != null && !showTour) {
                 UpdateRecommendedDialog(
                     info = info,
                     currentVersion = BuildConfig.VERSION_NAME,
@@ -423,17 +448,35 @@ fun AppNavHost() {
         }
     }
 
-    // 首次启动的用户指南盖在已经渲染好的主界面上：不参与导航，不会重置 Tab 栈。
-    if (showFirstRunGuide) {
-        FirstRunGuide(
-            onFinish = guideVm::markSeen,
+    // 互动教学盖在已经渲染好的主界面上：不参与导航，不会重置 Tab 栈。
+    if (showTour) {
+        GuideTourOverlay(
+            stepIndex = tourStep,
+            onStart = guideVm::nextStep,
+            onTargetClick = {
+                GuideTourSteps.all.getOrNull(tourStep)
+                    ?.openRoute
+                    ?.let { navigateTopLevel(it.toNavRoute()) }
+                guideVm.nextStep()
+            },
+            onSkipStep = guideVm::nextStep,
+            onSkip = guideVm::finishTour,
             onOpenManual = {
-                guideVm.markSeen()
+                guideVm.finishTour()
                 navController.navigate(Routes.GUIDE)
             },
+            onFinish = guideVm::finishTour,
         )
     }
     }
+}
+
+private fun GuideTourRoute.toNavRoute(): String = when (this) {
+    GuideTourRoute.HOME -> Routes.HOME
+    GuideTourRoute.SCAN -> Routes.SCAN
+    GuideTourRoute.CHAT -> Routes.CHAT
+    GuideTourRoute.GENERATE -> Routes.GENERATE
+    GuideTourRoute.SETTINGS -> Routes.SETTINGS
 }
 
 /**
@@ -453,6 +496,7 @@ private fun Md3TabBar(
         tabs.forEach { tab ->
             val selected = currentRoute == tab.route
             M3NavigationBarItem(
+                modifier = Modifier.tutorialAnchor("tab.${tab.route}"),
                 selected = selected,
                 onClick = { onSelect(tab) },
                 icon = {
@@ -520,6 +564,7 @@ private fun V090TabBar(
                         modifier = Modifier
                             .weight(1f)
                             .clickable { onSelect(tab) }
+                            .tutorialAnchor("tab.${tab.route}")
                             .padding(vertical = 3.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -588,6 +633,7 @@ private fun IosTabBar(
                     modifier = Modifier
                         .weight(1f)
                         .clickable { onSelect(tab) }
+                        .tutorialAnchor("tab.${tab.route}")
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {

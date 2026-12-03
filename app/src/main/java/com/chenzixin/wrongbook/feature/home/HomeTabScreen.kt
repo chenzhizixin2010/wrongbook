@@ -1,4 +1,4 @@
-﻿package com.chenzixin.wrongbook.feature.home
+package com.chenzixin.wrongbook.feature.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +58,7 @@ import com.chenzixin.wrongbook.ui.component.WbTextField
 import com.chenzixin.wrongbook.data.prefs.UiStyle
 import com.chenzixin.wrongbook.ui.theme.wbColors
 import com.chenzixin.wrongbook.ui.theme.wbUiStyle
+import com.chenzixin.wrongbook.ui.tutorial.tutorialAnchor
 import com.chenzixin.wrongbook.ui.component.WbTextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
@@ -119,6 +120,7 @@ fun HomeTabScreen(
                                 icon = MiuixIcons.Add,
                                 contentDescription = "新建题目",
                                 onClick = onNewQuestion,
+                                modifier = Modifier.tutorialAnchor("home.new"),
                                 size = 40.dp,
                                 iconSize = 22.dp,
                                 tint = c.accent,

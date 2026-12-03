@@ -7,7 +7,7 @@
 - 视觉风格：**Miuix / iOS / 0.9.0 液态玻璃 / MD3 Expressive 四皮肤**，设置内实时切换；Miuix 纯色 Monet，iOS Cupertino 玻璃，0.9.0 极光 + 悬浮胶囊，MD3E 官方 Material3 组件 + 动态取色 + 药丸导航
 - 数据：纯本地（Room + 私有目录图片），手动导出 ZIP
 
-**仓库**：https://github.com/chenzhizixin2010/wrongbook ｜ **官网**：https://chenzhizixin2010.github.io/wrongbook/ ｜ **当前版本**：v0.14.A01（Alpha）
+**仓库**：https://github.com/chenzhizixin2010/wrongbook ｜ **官网**：https://chenzhizixin2010.github.io/wrongbook/ ｜ **当前版本**：v0.14.A02（Alpha）
 
 **版本计划**（设置 → 关于 → 测试版计划，默认 Beta）：
 
@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | 正式版 | 非 pre-release 的稳定版本 | 主仓库 |
 | Beta | 正式版 + Beta 测试版 | 主仓库（标 pre-release） |
-| Alpha | 最新内测版 `0.13.A01` 这种 | [wrongbook-alpha](https://github.com/chenzhizixin2010/wrongbook-alpha)（只有 Release，没有源码） |
+| Alpha | 最新内测版 `0.14.A02` 这种 | [wrongbook-alpha](https://github.com/chenzhizixin2010/wrongbook-alpha)（只有 Release，没有源码） |
 
 ## 当前状态
 
@@ -24,8 +24,8 @@ P0~P8 **功能全部落地**，编译与单元测试通过；真实模型链路�
 ```
 gradle :app:assembleDebug + :app:testDebugUnitTest
 -> BUILD SUCCESSFUL
--> 263 tests, 0 failures
--> app-debug.apk 84.3 MB（含超分模型 + TFLite + ONNX Runtime）
+-> 268 tests, 0 failures
+-> app-debug.apk 88.4 MB（含超分模型 + TFLite + ONNX Runtime）
 ```
 
 ## 界面
@@ -85,9 +85,9 @@ gradle :app:assembleDebug + :app:testDebugUnitTest
 - 对话会话列表支持删除；标签可在打标签时现场新建，数量不限
 
 **入门与帮助**
-- 首次启动 5 页快速引导（扫描入库 / 标签分类 / AI 可选 / 数据隐私），可跳过，只显示一次
-- 设置 → 帮助 → 使用手册：完整用户指南 + 常见问题，可重看快速引导
-- 题库空状态提供「查看使用手册」入口；首次启动不检查更新，避免弹窗打断引导
+- 首次启动 8 步互动教学：高亮真实按钮，必须跟点才继续；拍照 / 保存 / 生成只演示不执行
+- 设置 → 帮助 → 使用手册：完整用户指南 + 常见问题，可重看互动教学
+- 折叠线以下的目标按钮自动滚入视口；首次启动不检查更新，避免弹窗打断引导
 
 ## 实测记录（DeepSeek）
 
@@ -131,6 +131,14 @@ gradle :app:assembleDebug + :app:testDebugUnitTest
 
 ## 更新日志
 
+### v0.14.A02（Alpha）
+
+见 [`docs/release-notes/v0.14.A02.md`](docs/release-notes/v0.14.A02.md)。
+
+- **使用指南改成互动教学**：首次启动 8 步 coach-mark，高亮真实按钮并要求跟点；拍照/保存/生成只演示
+- **手册可重播**：设置 → 帮助 → 使用手册 →「开始引导式教学」
+- **修复**：折叠线以下的「生成练习卷」高亮在屏外，现自动滚入视口；教学卡片不再压住底部 Tab 高亮
+
 ### v0.14.A01（Alpha）
 
 见 [`docs/release-notes/v0.14.A01.md`](docs/release-notes/v0.14.A01.md)。
@@ -159,7 +167,7 @@ gradle :app:assembleDebug + :app:testDebugUnitTest
 - **插图超分**：内置 EDSR ×4（Apache-2.0），小图分块放大 4 倍；设置里可关闭、可自检
 - **题目插图**：多图上传、随练习卷导出、进备份 ZIP
 - **OCR 推荐标签**：按学科/知识点建议，可一键套用
-- **首次使用引导 + 完整使用手册**：5 页快速介绍（可跳过、只显示一次）、设置 → 帮助 → 使用手册
+- **首次使用引导 + 完整使用手册**：8 步 coach-mark 互动教学（跟点真实按钮、可退出、只显示一次）、设置 → 帮助 → 使用手册
 - 修复：AI 讲解里的行内公式（`$...$`）不渲染；题干自带题号导致卷子重复编号；选项挤一行被折断
 - 安装包从 65MB 增至约 72MB（模型 + 推理运行时），已去掉 32 位 x86 抵掉一部分
 

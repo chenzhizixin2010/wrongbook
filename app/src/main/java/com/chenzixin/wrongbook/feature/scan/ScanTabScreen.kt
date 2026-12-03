@@ -1,4 +1,4 @@
-﻿package com.chenzixin.wrongbook.feature.scan
+package com.chenzixin.wrongbook.feature.scan
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -28,6 +28,7 @@ import com.chenzixin.wrongbook.ui.component.WbText
 import com.chenzixin.wrongbook.data.prefs.UiStyle
 import com.chenzixin.wrongbook.ui.theme.wbColors
 import com.chenzixin.wrongbook.ui.theme.wbUiStyle
+import com.chenzixin.wrongbook.ui.tutorial.tutorialAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.icon.extended.Ok
@@ -104,6 +105,7 @@ fun ScanTabScreen(onStartCapture: () -> Unit) {
             WbPrimaryButton(
                 text = "立即扫描",
                 onClick = onStartCapture,
+                modifier = Modifier.tutorialAnchor("scan.start"),
                 icon = MiuixIcons.Scan,
             )
             Spacer(Modifier.height(10.dp))

@@ -1,4 +1,4 @@
-﻿package com.chenzixin.wrongbook.feature.chat
+package com.chenzixin.wrongbook.feature.chat
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +33,7 @@ import com.chenzixin.wrongbook.ui.component.WbPrimaryButton
 import com.chenzixin.wrongbook.ui.component.WbSection
 import com.chenzixin.wrongbook.ui.component.WbText
 import com.chenzixin.wrongbook.ui.theme.wbColors
+import com.chenzixin.wrongbook.ui.tutorial.tutorialAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Delete
@@ -79,6 +80,7 @@ fun ChatTabScreen(
                     icon = MiuixIcons.Add,
                     contentDescription = "新建对话",
                     onClick = vm::createSession,
+                    modifier = Modifier.tutorialAnchor("chat.new"),
                     size = 40.dp,
                     iconSize = 22.dp,
                     tint = c.accent,

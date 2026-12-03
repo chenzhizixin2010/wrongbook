@@ -32,9 +32,9 @@ import com.chenzixin.wrongbook.ui.component.ErrataMark
 import com.chenzixin.wrongbook.ui.component.WbDivider
 import com.chenzixin.wrongbook.ui.component.WbIcon
 import com.chenzixin.wrongbook.ui.component.WbListRow
+import com.chenzixin.wrongbook.ui.component.WbPrimaryButton
 import com.chenzixin.wrongbook.ui.component.WbSection
 import com.chenzixin.wrongbook.ui.component.WbText
-import com.chenzixin.wrongbook.ui.component.WbTextButton
 import com.chenzixin.wrongbook.ui.component.WbTopBar
 import com.chenzixin.wrongbook.ui.theme.wbColors
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -47,13 +47,14 @@ import top.yukonga.miuix.kmp.icon.extended.Settings
 /**
  * 完整使用手册（用户指南）。
  *
- * 入口固定在 设置 → 帮助 → 使用手册；首次启动的 5 页引导可以在这里重看。
+ * 入口固定在 设置 → 帮助 → 使用手册；顶部可以启动「引导式教学」，
+ * 由遮罩高亮真实按钮，用户必须跟点才能完成。
  * 全部内容走语义组件，四套皮肤共用，不按皮肤复制页面。
  */
 @Composable
 fun UserGuideScreen(
     onBack: () -> Unit,
-    onReplayIntro: (() -> Unit)? = null,
+    onStartTour: (() -> Unit)? = null,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         WbTopBar(title = "使用手册", onBack = onBack)
@@ -64,7 +65,7 @@ fun UserGuideScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 40.dp),
         ) {
-            GuideHero(onReplayIntro = onReplayIntro)
+            GuideHero(onStartTour = onStartTour)
             QuickStartSection()
             FiveEntriesSection()
             ScanSection()
@@ -91,7 +92,7 @@ fun UserGuideScreen(
 }
 
 @Composable
-private fun GuideHero(onReplayIntro: (() -> Unit)?) {
+private fun GuideHero(onStartTour: (() -> Unit)?) {
     val c = wbColors()
     WbSection {
         Column(
@@ -131,11 +132,20 @@ private fun GuideHero(onReplayIntro: (() -> Unit)?) {
                 textAlign = TextAlign.Center,
             )
 
-            if (onReplayIntro != null) {
-                Spacer(Modifier.height(6.dp))
-                WbTextButton(
-                    text = "重看 5 页快速引导",
-                    onClick = onReplayIntro,
+            if (onStartTour != null) {
+                Spacer(Modifier.height(14.dp))
+                WbPrimaryButton(
+                    text = "开始引导式教学",
+                    onClick = onStartTour,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(4.dp))
+                WbText(
+                    text = "跟着高亮按钮点完 8 步，约 1 分钟；随时可以退出。",
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    color = c.secondaryLabel,
+                    textAlign = TextAlign.Center,
                 )
             }
         }

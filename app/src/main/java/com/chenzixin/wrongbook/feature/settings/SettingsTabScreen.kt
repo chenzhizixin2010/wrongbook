@@ -303,7 +303,7 @@ fun SettingsTabScreen(
         WbSection(header = "帮助") {
             WbListRow(
                 title = "使用手册",
-                subtitle = "第一次使用？5 页快速上手，完整说明随时重看",
+                subtitle = "1 分钟互动教学，跟着高亮按钮点一遍；完整说明随时重看",
                 showDivider = false,
                 onClick = onOpenGuide,
             )

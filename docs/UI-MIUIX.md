@@ -1,4 +1,4 @@
-﻿# Errata UI 规范（Miuix + iOS + 0.9.0 + MD3E 四皮肤）
+# Errata UI 规范（Miuix + iOS + 0.9.0 + MD3E 四皮肤）
 
 > 2026-11 起，App 支持四套**真正独立**的界面语言，在「设置 → 外观 → 界面风格」实时切换，不需要重启：
 > - **澎湃 OS（Miuix）**：HyperOS 内嵌列表、贴底 NavigationBar、纯色卡片、Monet 动态取色。
@@ -47,7 +47,7 @@
 - **AI 对话**：会话分组列表；会话页顶栏 + 消息流 + 底部输入条。
 - **生成**：标签 → 出题方式 → 题量/答案 → 生成按钮（随内容滚动）。
 - **设置**：应用 / 模型与 API / 题库分类 / 外观 / 数据 / 帮助 / 关于；外观里含「界面风格」与「主题」。
-- **使用手册**：顶栏 + 品牌头 + 快速开始 / 五个入口 / 功能说明 / FAQ；首次启动以 5 页横向引导覆盖在主界面上，可跳过。
+- **使用手册**：顶栏 + 品牌头 + 「开始引导式教学」/ 快速开始 / 五个入口 / 功能说明 / FAQ；首次启动以 8 步 coach-mark 互动教学覆盖在主界面上，高亮真实控件，用户跟点才继续。
 - **二级页**：统一 `WbTopBar` + `WbSection`；相机/透视页固定深色，不受皮肤影响。
 
 ## 5. 截图
@@ -68,7 +68,8 @@
 - `docs/screens/style-dialog-dark.png`
 - `docs/screens/splash.png`
 - `docs/screens/guide-welcome.png`
-- `docs/screens/guide-last.png`
+- `docs/screens/guide-target.png`
+- `docs/screens/guide-complete.png`
 - `docs/screens/user-guide.png`
 - `docs/screens/user-guide-faq.png`
 

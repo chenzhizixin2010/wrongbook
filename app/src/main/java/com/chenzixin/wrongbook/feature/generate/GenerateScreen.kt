@@ -48,6 +48,7 @@ import com.chenzixin.wrongbook.ui.component.WbSwitchRow
 import com.chenzixin.wrongbook.ui.component.WbText
 import com.chenzixin.wrongbook.ui.component.WbTopBar
 import com.chenzixin.wrongbook.ui.theme.wbColors
+import com.chenzixin.wrongbook.ui.tutorial.tutorialAnchor
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -274,6 +275,7 @@ private fun SetupContent(
             onClick = onGenerate,
             modifier = Modifier
                 .fillMaxWidth()
+                .tutorialAnchor("generate.start")
                 .padding(horizontal = 16.dp),
             enabled = !state.generating,
             icon = MiuixIcons.Edit,
