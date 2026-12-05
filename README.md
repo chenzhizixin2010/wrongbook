@@ -25,7 +25,7 @@ P0~P8 **功能全部落地**，编译与单元测试通过；真实模型链路�
 gradle :app:assembleDebug + :app:testDebugUnitTest
 -> BUILD SUCCESSFUL
 -> 268 tests, 0 failures
--> app-debug.apk 88.4 MB（含超分模型 + TFLite + ONNX Runtime）
+-> app-debug.apk 84.3 MB（含超分模型 + TFLite + ONNX Runtime）
 ```
 
 ## 界面
