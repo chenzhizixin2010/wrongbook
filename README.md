@@ -7,7 +7,7 @@
 - 视觉风格：**Miuix / iOS / 0.9.0 液态玻璃 / MD3 Expressive 四皮肤**，设置内实时切换；Miuix 纯色 Monet，iOS Cupertino 玻璃，0.9.0 极光 + 悬浮胶囊，MD3E 官方 Material3 组件 + 动态取色 + 药丸导航
 - 数据：纯本地（Room + 私有目录图片），手动导出 ZIP
 
-**仓库**：https://github.com/chenzhizixin2010/wrongbook ｜ **官网**：https://chenzhizixin2010.github.io/wrongbook/ ｜ **当前版本**：v0.14.A02（Alpha）
+**仓库**：https://github.com/chenzhizixin2010/wrongbook ｜ **官网**：https://chenzhizixin2010.github.io/wrongbook/ ｜ **当前版本**：v0.14.0（Beta）
 
 **版本计划**（设置 → 关于 → 测试版计划，默认 Beta）：
 
@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | 正式版 | 非 pre-release 的稳定版本 | 主仓库 |
 | Beta | 正式版 + Beta 测试版 | 主仓库（标 pre-release） |
-| Alpha | 最新内测版 `0.14.A02` 这种 | [wrongbook-alpha](https://github.com/chenzhizixin2010/wrongbook-alpha)（只有 Release，没有源码） |
+| Alpha | 最新内测版 `0.15.A01` 这种 | [wrongbook-alpha](https://github.com/chenzhizixin2010/wrongbook-alpha)（只有 Release，没有源码） |
 
 ## 当前状态
 
@@ -130,6 +130,17 @@ gradle :app:assembleDebug + :app:testDebugUnitTest
 | Groq / OpenRouter / Gemini | 有免费额度或 `:free` 模型 | 需外网 |
 
 ## 更新日志
+
+### v0.14.0（Beta）
+
+见 [`docs/release-notes/v0.14.0.md`](docs/release-notes/v0.14.0.md)。**0.14 内测转正**，Beta 通道即可收到：
+
+- **首次启动改成互动教学**：8 步 coach-mark 跟随式引导，高亮真实按钮、必须点中才进下一步；拍照/保存/生成只演示。设置 → 帮助 → 使用手册 →「开始引导式教学」可重看
+- **题库来源**：设置 → 数据 → 题库来源，登记 5 个外部题源（MathBank / 六科大礼包 / LiveK12Bench / EduData / phy-10k），带许可证与商用提示；支持「从文件导入 JSON」，按题干去重、单次上限 2000 道、学科与知识点自动建标签
+- **OCR 引擎可选 PaddleOCR**：设置 → OCR 引擎，PP-OCRv4（ONNX Runtime mobile，模型按需下载约 15MB）；缺模型或失败自动回落 ML Kit
+- **相机补光（闪光灯）**：取景页右下角「补光 开/关」，离开页面自动关手电
+- **AI 对话能回答软件用法**：内置「使用速查」，问怎么导出、超分在哪开按真实入口回答
+- **修复**：从题库进 AI 对话不自动回答；题库来源点击直接跳浏览器；拍照后视野变广（预览被裁、成片整幅）；教学高亮落在屏外 / 卡片压住 Tab / 完成后闪回欢迎页
 
 ### v0.14.A02（Alpha）
 
