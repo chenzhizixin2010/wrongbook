@@ -1,4 +1,4 @@
-﻿# AGENTS.md —— 错题本 App 的智能体工作约定
+# AGENTS.md —— 错题本 App 的智能体工作约定
 
 > 这份文件是给 **AI 智能体**（Claude Code / Codex / Cursor / 其他编码 Agent）读的。
 > 每次开新会话，先完整读本文件，再读 `docs/DECISIONS.md`，然后只做当前任务卡里的事。
@@ -309,3 +309,9 @@ gradle :app:assembleDebug :app:testDebugUnitTest
 > **当前 Alpha 采用「人工发布」**：`alpha.yml` 只负责构建 + 上传 workflow artifact（token 没配时不会失败），
 > 真正发布由 `python scripts/publish-alpha.py 0.14.A01` 完成（需要 `GITHUB_TOKEN` 环境变量，
 > 该 token 对 `wrongbook-alpha` 有 contents:write）。发布后核对 Release 里有 APK、且 `prerelease=true`。
+>
+> **推送通道**（2026-12-05 实测）：本机 `github.com:443` 经常被重置或超时，而 `api.github.com`、
+> `uploads.github.com`、`ssh.github.com:443` 都正常。`git push` 报 `Connection was reset` /
+> `Failed to connect` 时不要死磕重试，改走 SSH 443：
+> `ssh://git@ssh.github.com:443/chenzhizixin2010/wrongbook.git`（需一个对该仓库有写权限的部署密钥，
+> 用完即删）。Release 本身也可以用 REST API 直接发，不依赖 `github.com` 网页。
