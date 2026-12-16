@@ -1,4 +1,4 @@
-﻿package com.chenzixin.wrongbook.feature.detail
+package com.chenzixin.wrongbook.feature.detail
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -80,30 +80,7 @@ fun ManualQuestionScreen(
                 }
             }
 
-            WbSection(header = "答案与解析") {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    WbTextField(
-                        value = state.answer,
-                        onValueChange = vm::onAnswer,
-                        placeholder = "答案（可空）",
-                        singleLine = false,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    WbTextField(
-                        value = state.analysis,
-                        onValueChange = vm::onAnalysis,
-                        placeholder = "解析（可空）",
-                        singleLine = false,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    WbTextField(
-                        value = state.subject,
-                        onValueChange = vm::onSubject,
-                        placeholder = "学科（可空），例如 数学",
-                    )
-                }
-            }
-
+            // issue #6：标签原来在最底部，每次建题都要滑到底才能分类；挪到答案/解析之前
             WbSection(header = "标签", footer = "标签数量不限，一题可以打任意多个。") {
                 Row(
                     modifier = Modifier
@@ -124,6 +101,30 @@ fun ManualQuestionScreen(
                         label = "＋ 新建标签",
                         selected = false,
                         onClick = { showTagDialog = true },
+                    )
+                }
+            }
+
+            WbSection(header = "答案与解析") {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    WbTextField(
+                        value = state.answer,
+                        onValueChange = vm::onAnswer,
+                        placeholder = "答案（可空）",
+                        singleLine = false,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    WbTextField(
+                        value = state.analysis,
+                        onValueChange = vm::onAnalysis,
+                        placeholder = "解析（可空）",
+                        singleLine = false,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    WbTextField(
+                        value = state.subject,
+                        onValueChange = vm::onSubject,
+                        placeholder = "学科（可空），例如 数学",
                     )
                 }
             }

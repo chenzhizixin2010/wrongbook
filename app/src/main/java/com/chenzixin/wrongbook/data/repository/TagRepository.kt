@@ -4,6 +4,7 @@ import com.chenzixin.wrongbook.core.WbResult
 import com.chenzixin.wrongbook.data.local.entity.TagEntity
 import com.chenzixin.wrongbook.domain.tag.TagTreeBuilder
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * 标签 / 收藏夹仓储。
@@ -24,6 +25,17 @@ interface TagRepository {
         isFolder: Boolean = false,
         parentId: Long? = null,
     ): WbResult<Long>
+
+    /**
+     * 取同名标签（不区分大小写），没有就新建。
+     *
+     * 给「仅图片」「后台识别」这类系统自动打上的标签用：重复导入/多次扫描不能把标签越建越多。
+     */
+    suspend fun ensureTag(name: String, color: String = "#007AFF"): WbResult<Long> {
+        val existing = observeAll().first().firstOrNull { it.name.equals(name, ignoreCase = true) }
+        if (existing != null) return WbResult.Ok(existing.id)
+        return create(name, color)
+    }
 
     suspend fun rename(id: Long, newName: String): WbResult<Unit>
 

@@ -51,6 +51,7 @@ import com.chenzixin.wrongbook.feature.guide.UserGuideScreen
 import com.chenzixin.wrongbook.feature.home.HomeTabScreen
 import com.chenzixin.wrongbook.feature.scan.CameraCaptureScreen
 import com.chenzixin.wrongbook.feature.scan.ScanTabScreen
+import com.chenzixin.wrongbook.feature.tasks.OcrTasksScreen
 import com.chenzixin.wrongbook.feature.settings.ProfileEditScreen
 import com.chenzixin.wrongbook.feature.settings.SettingsTabScreen
 import com.chenzixin.wrongbook.feature.settings.UpdateScreen
@@ -97,6 +98,12 @@ object Routes {
     const val SETTINGS = "settings"
 
     const val CAPTURE = "scan/capture"
+
+    /** 只存图片、不做 OCR 的拍照模式（issue #5） */
+    const val CAPTURE_IMAGE_ONLY = "scan/capture/image-only"
+
+    /** 后台识别任务列表（0.15.0） */
+    const val OCR_TASKS = "settings/ocr-tasks"
 
     const val CHAT_SESSION = "chat/{sessionId}"
     fun chatSession(id: Long) = "chat/$id"
@@ -171,7 +178,10 @@ val WbTabs: List<WbTab> = listOf(
  * 不做「内容从玻璃后面穿过」的花活。
  */
 @Composable
-fun AppNavHost() {
+fun AppNavHost(
+    openTasksRequest: Boolean = false,
+    onOpenTasksHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -205,6 +215,14 @@ fun AppNavHost() {
         // 老用户（guide_seen 已为 true）照常静默检查。
         val seen = guideVm.guideSeen.filterNotNull().first()
         if (seen) updateVm.checkOnce()
+    }
+
+    // 点击「识别任务」系统通知后，冷启动/回到前台直接打开任务页
+    LaunchedEffect(openTasksRequest) {
+        if (openTasksRequest) {
+            navController.navigate(Routes.OCR_TASKS) { launchSingleTop = true }
+            onOpenTasksHandled()
+        }
     }
 
     // 每一步开始前先把页面准备好，保证高亮控件一定在当前屏幕上。
@@ -307,7 +325,11 @@ fun AppNavHost() {
                 }
                 composable(Routes.SCAN) {
                     WbRoute(insetBottom = false) {
-                        ScanTabScreen(onStartCapture = { navController.navigate(Routes.CAPTURE) })
+                        ScanTabScreen(
+                            onStartCapture = { navController.navigate(Routes.CAPTURE) },
+                            onStartImageOnly = { navController.navigate(Routes.CAPTURE_IMAGE_ONLY) },
+                            onOpenTasks = { navController.navigate(Routes.OCR_TASKS) },
+                        )
                     }
                 }
                 composable(Routes.CHAT) {
@@ -340,6 +362,7 @@ fun AppNavHost() {
                             onOpenImport = { navController.navigate(Routes.IMPORT) },
                             onOpenGuide = { navController.navigate(Routes.GUIDE) },
                             onOpenBanks = { navController.navigate(Routes.BANKS) },
+                            onOpenTasks = { navController.navigate(Routes.OCR_TASKS) },
                         )
                     }
                 }
@@ -363,6 +386,26 @@ fun AppNavHost() {
                             },
                             onBack = { navController.popBackStack() },
                         )
+                    }
+                }
+                composable(Routes.CAPTURE_IMAGE_ONLY) {
+                    WbRoute(insetTop = false, insetBottom = false) {
+                        CameraCaptureScreen(
+                            imageOnly = true,
+                            onDone = {
+                                navController.popBackStack()
+                                navController.navigate(Routes.HOME) {
+                                    popUpTo(Routes.HOME) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                }
+                composable(Routes.OCR_TASKS) {
+                    WbRoute {
+                        OcrTasksScreen(onBack = { navController.popBackStack() })
                     }
                 }
                 composable(Routes.MANUAL) {

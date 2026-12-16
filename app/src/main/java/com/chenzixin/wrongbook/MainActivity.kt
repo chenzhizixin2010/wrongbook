@@ -1,5 +1,6 @@
-﻿package com.chenzixin.wrongbook
+package com.chenzixin.wrongbook
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
+import com.chenzixin.wrongbook.data.ocr.OcrTaskNotifier
 import com.chenzixin.wrongbook.data.prefs.ThemeMode
 import com.chenzixin.wrongbook.data.prefs.ThemePrefs
 import com.chenzixin.wrongbook.data.prefs.UiStyle
@@ -30,6 +32,7 @@ import com.chenzixin.wrongbook.ui.theme.WrongBookTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -40,8 +43,12 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var appPrefs: com.chenzixin.wrongbook.data.prefs.AppPrefs
 
+    /** 「识别任务」通知点击后要打开任务页；消费完立即复位，避免返回后再跳一次 */
+    private val openTasksRequest = MutableStateFlow(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openTasksRequest.value = intent?.getBooleanExtra(OcrTaskNotifier.EXTRA_OPEN_OCR_TASKS, false) == true
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
@@ -74,12 +81,24 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
+            val openTasks by openTasksRequest.collectAsState()
             WrongBookTheme(darkTheme = dark, uiStyle = uiStyle) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    AppNavHost()
+                    AppNavHost(
+                        openTasksRequest = openTasks,
+                        onOpenTasksHandled = { openTasksRequest.value = false },
+                    )
                     if (splashEnabled) SplashHost()
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(OcrTaskNotifier.EXTRA_OPEN_OCR_TASKS, false)) {
+            openTasksRequest.value = true
         }
     }
 }

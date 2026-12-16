@@ -27,6 +27,13 @@ interface QuestionDao {
     @Query("SELECT * FROM questions WHERE id = :id")
     fun observeById(id: Long): Flow<QuestionEntity?>
 
+    @Query("SELECT * FROM questions WHERE id = :id")
+    suspend fun getById(id: Long): QuestionEntity?
+
+    /** 批量重识别的候选：有图片、且不是「仅图片」题（仅图片按设计不参与 OCR）。 */
+    @Query("SELECT id FROM questions WHERE imagePath != '' AND source != 'SCAN_IMAGE' ORDER BY createdAt DESC")
+    suspend fun getEligibleForReocr(): List<Long>
+
     @Transaction
     @Query("SELECT * FROM questions ORDER BY createdAt DESC")
     fun observeAllWithTags(): Flow<List<QuestionWithTags>>

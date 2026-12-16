@@ -7,7 +7,7 @@
 - 视觉风格：**Miuix / iOS / 0.9.0 液态玻璃 / MD3 Expressive 四皮肤**，设置内实时切换；Miuix 纯色 Monet，iOS Cupertino 玻璃，0.9.0 极光 + 悬浮胶囊，MD3E 官方 Material3 组件 + 动态取色 + 药丸导航
 - 数据：纯本地（Room + 私有目录图片），手动导出 ZIP
 
-**仓库**：https://github.com/chenzhizixin2010/wrongbook ｜ **官网**：https://chenzhizixin2010.github.io/wrongbook/ ｜ **当前版本**：v0.14.0（Beta）
+**仓库**：https://github.com/chenzhizixin2010/wrongbook ｜ **官网**：https://chenzhizixin2010.github.io/wrongbook/ ｜ **当前版本**：v0.15.0（Beta）
 
 **版本计划**（设置 → 关于 → 测试版计划，默认 Beta）：
 
@@ -24,8 +24,8 @@ P0~P8 **功能全部落地**，编译与单元测试通过；真实模型链路�
 ```
 gradle :app:assembleDebug + :app:testDebugUnitTest
 -> BUILD SUCCESSFUL
--> 268 tests, 0 failures
--> app-debug.apk 84.3 MB（含超分模型 + TFLite + ONNX Runtime）
+-> 283 tests, 0 failures
+-> app-debug.apk 84.4 MB（含超分模型 + TFLite + ONNX Runtime）
 ```
 
 ## 界面
@@ -41,10 +41,15 @@ gradle :app:assembleDebug + :app:testDebugUnitTest
 - **透视矫正**：拍完先拖四角把试卷拉正（自研单应性变换 + 双线性采样，不依赖 OpenCV）
 - **双引擎切题**：
   - 配了视觉模型 → 先让模型直接返回题目 bbox（`deepseek-flash` 实测可用，3 道题 bbox 全中）
-  - 失败 / 未配置 → 自动降级本地 ML Kit 中文 OCR + 行距与题号正则
-  - UI 会标明本次用的是「AI 识图」还是「本地识别」
+  - 失败 / 未配置 → 自动降级 OCR + 行距与题号正则
+  - OCR 引擎可在设置里切换：本地 ML Kit（默认）/ PaddleOCR / 云端 GLM-OCR（智谱，需 Key、按量计费；失败自动回退 ML Kit）
+  - 扫描页、相机页、框选页都会如实标明本次是本地还是云端、会调用哪个模型、可能产生的费用；**拍照前先弹确认，可选「仅用本地」**
+- **后台识别**：拉正后点「后台识别」，识别完自动全部入库并打「后台识别」标签，完成/失败发系统通知；「识别任务」页看进度、失败可重试
+- **只存图片（不识别）**：整页入库、自动打「仅图片」标签，不跑 OCR
+- **批量重新识别历史题目**：后台重跑 OCR 原文（不覆盖 AI 整理结果），可跳过「仅图片」题
 - 题号识别：`12.` `（3）` `三、`，含 `3.14` 这类小数的误判防护
 - 归一化矩形叠图、点选 / 全选 / 反选、题号角标、长按补框（本地识别路径）
+- 拉正预览页可手动「旋转 90°」纠偏；自动摆正只在证据充分时才旋转
 - 裁剪 → 长边 1600px WebP + 200px 缩略图 → 入库
 
 **题库与分类**
@@ -110,7 +115,8 @@ gradle :app:assembleDebug + :app:testDebugUnitTest
 - 打印输出在真机打印服务里的分页效果
 - 免费服务商的实际额度与可用性（以各官网为准）
 - 插图超分的真机耗时：桌面 CPU 4 线程实测 **646 ms/块**（`ai-edge-litert` 跑同一份 `edsr_x4.tflite`，9 块 ≈ 5.8 秒）；手机上建议进「设置 → 图像增强 → 超分自检」看实际数字
-- 答案拍照的识别率（手写、反光、褶皱）——自动摆正的判据是「四方向 OCR 取字最多」，已用单测锁逻辑，准确率仍需人验
+- 答案拍照的识别率（手写、反光、褶皱）——自动摆正的判据是「多方向本地 OCR 打分、证据充分才旋转」，已用单测锁逻辑，准确率仍需人验
+- GLM-OCR 的实际准确率与耗时、后台任务在切后台/锁屏后的完成情况、通知点击跳转、后台识别自动入库的切题质量
 
 
 
@@ -130,6 +136,18 @@ gradle :app:assembleDebug + :app:testDebugUnitTest
 | Groq / OpenRouter / Gemini | 有免费额度或 `:free` 模型 | 需外网 |
 
 ## 更新日志
+
+### v0.15.0（Beta）
+
+见 [`docs/release-notes/v0.15.0.md`](docs/release-notes/v0.15.0.md)。**回应 issue #1 的反馈**：
+
+- **文案与真实识别方式对齐**：扫描页/相机页/框选页按当前配置显示「本地 / 云端（可能产生费用）」，拍照前先确认，可选「仅用本地」不调用任何云端模型
+- **修复扫描入库图片 180° 倒置**：自动摆正改为证据充分才旋转；拉正预览页新增「旋转 90°」；方向探测只用本地引擎，不产生云端费用
+- **GLM-OCR**：设置 → OCR 引擎新增智谱云端 GLM-OCR（需单独填 API Key，Keystore 加密；可测试、可清除；失败回退 ML Kit）
+- **后台识别 / 识别任务**：拍完可点「后台识别」交给 WorkManager 队列，识别完自动入库 + 打「后台识别」标签 + 系统通知；「识别任务」页看进度、失败重试
+- **批量重新识别历史题目**：后台重跑 OCR 原文（不覆盖 AI 整理结果），GLM 会提示按量计费
+- **只存图片（不识别）**：扫描 Tab 新入口，整页入库 + 「仅图片」标签
+- **手动新建题目**：标签区上移到题干下方
 
 ### v0.14.0（Beta）
 

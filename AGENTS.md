@@ -46,7 +46,7 @@
 | 7 | 不在主线程做 IO / OCR / 图片解码 | 卡顿与 ANR |
 | 8 | 图片入库前必须压缩（长边 ≤1600px，WebP），并生成 200px 缩略图 | 包体与列表性能 |
 | 9 | 危险操作（删题/删标签/删会话/清空数据）必须二次确认 | 误操作不可逆 |
-| 10 | 权限只保留 `CAMERA` / `INTERNET` / `ACCESS_NETWORK_STATE` / `REQUEST_INSTALL_PACKAGES`；导出用 SAF，不申请存储权限 | 上架合规（复习提醒已下线，不再申请通知权限） |
+| 10 | 权限只保留 `CAMERA` / `INTERNET` / `ACCESS_NETWORK_STATE` / `REQUEST_INSTALL_PACKAGES` / `POST_NOTIFICATIONS`；导出用 SAF，不申请存储权限 | 上架合规。`POST_NOTIFICATIONS` 仅用于 0.15.0 起的「后台识别完成」提醒，运行时申请、可拒绝（拒绝后任务照常，只是没有系统通知） |
 | 11 | 不改 P0 已定的目录分层（feature → domain → data） | 保持可维护性 |
 | 12 | 每阶段结束必须能 `gradle :app:assembleDebug` 与 `gradle :app:testDebugUnitTest` 通过 | 编译失败等于没做 |
 
@@ -69,7 +69,9 @@
 | 数据库 | Room | 2.8.5 | |
 | DI | Hilt | 2.60.1 | 2.59.x 及更早不支持 AGP 9 |
 | 相机 | CameraX | 1.7.0 | P3 |
-| 本地 OCR | `com.google.mlkit:text-recognition-chinese` | 16.0.1 | **捆绑版**，国内无 GMS 可用 |
+| 本地 OCR | `com.google.mlkit:text-recognition-chinese` | 16.0.1 | **捆绑版**，国内无 GMS 可用；另可选 PaddleOCR（ONNX Runtime mobile，模型按需下载） |
+| 云端 OCR | 智谱 GLM-OCR（`POST /api/paas/v4/layout_parsing`，`model=glm-ocr`） | — | 需单独填智谱 API Key（DataStore 密文）；按量计费，失败回退本地 ML Kit；**方向探测/图片维护一律不调用** |
+| 后台任务 | WorkManager | 2.12.0 | 后台 OCR 队列：`ocr_tasks` 表 + `OcrTaskWorker`（Hilt EntryPoint）+ 系统通知 |
 | 大模型 | 自研 `OpenAiCompatLlmClient`（OkHttp） | — | 统一走 OpenAI 协议；默认模型 `deepseek-flash`（文本+图片） |
 | 网络 | OkHttp | 5.5.1 | 流式 SSE |
 | 图片 | Coil 3 | 3.6.3 | `io.coil-kt.coil3:coil-compose` |
@@ -292,6 +294,7 @@ gradle :app:assembleDebug :app:testDebugUnitTest
 3. 本地验证：`gradle :app:assembleDebug :app:testDebugUnitTest`。
 4. 提交 → 推 `main` → 打 tag 并推 tag（CI 自动构建并发布）。
 5. 发布后核对：Release 里有 `wrongbook-<tag>.apk`，且正文是中文更新日志。
+6. **界面上凡是写「本地 / 不上传」的文案，必须和真实调用路径一致**（issue #1 的教训）：配了视觉模型或选了 GLM-OCR 时，扫描相关页面要显示「云端（可能产生费用）」并在拍照前确认；选「仅用本地」时不得调用任何云端模型。方向探测、图片维护、批量重识别等后台路径不得偷偷使用按量计费的云端 OCR。
 
 > 更新提示分级：主版本/次版本变化弹「建议更新」；只有修订号变化不弹窗。
 > 版本计划（设置 → 关于 → 测试版计划）三档，默认 **Beta**：

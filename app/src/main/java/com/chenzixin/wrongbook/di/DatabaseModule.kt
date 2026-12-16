@@ -8,6 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.chenzixin.wrongbook.data.local.WrongBookDatabase
 import com.chenzixin.wrongbook.data.local.dao.ApiProfileDao
 import com.chenzixin.wrongbook.data.local.dao.ChatDao
+import com.chenzixin.wrongbook.data.local.dao.OcrTaskDao
 import com.chenzixin.wrongbook.data.local.dao.QuestionDao
 import com.chenzixin.wrongbook.data.local.dao.QuestionImageDao
 import com.chenzixin.wrongbook.data.local.dao.QuestionTagCrossRefDao
@@ -27,7 +28,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): WrongBookDatabase =
         Room.databaseBuilder(context, WrongBookDatabase::class.java, "wrongbook.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             // 外键约束必须在建库时显式打开，否则 CASCADE 不生效
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {
@@ -60,6 +61,40 @@ object DatabaseModule {
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_question_images_questionId` ON `question_images` (`questionId`)")
         }
     }
+
+    /**
+     * v2 → v3：新增「后台 OCR 任务」表（0.15.0 的 issue #3/#4）。
+     *
+     * 纯增量加表，不动老数据；老用户的错题一条都不会丢。
+     */
+    private val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `ocr_tasks` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `kind` TEXT NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `imagePath` TEXT NOT NULL,
+                    `payload` TEXT NOT NULL,
+                    `total` INTEGER NOT NULL,
+                    `done` INTEGER NOT NULL,
+                    `succeeded` INTEGER NOT NULL,
+                    `failed` INTEGER NOT NULL,
+                    `message` TEXT NOT NULL,
+                    `createdAt` INTEGER NOT NULL,
+                    `finishedAt` INTEGER
+                )
+                """.trimIndent(),
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_ocr_tasks_status` ON `ocr_tasks` (`status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_ocr_tasks_createdAt` ON `ocr_tasks` (`createdAt`)")
+        }
+    }
+
+    @Provides
+    fun provideOcrTaskDao(db: WrongBookDatabase): OcrTaskDao = db.ocrTaskDao()
 
     @Provides
     fun provideQuestionImageDao(db: WrongBookDatabase): QuestionImageDao = db.questionImageDao()

@@ -7,6 +7,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -34,6 +36,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import com.chenzixin.wrongbook.core.ImageUtils.detectContentBox
+import com.chenzixin.wrongbook.core.ImageUtils.rotated
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,18 +55,27 @@ import kotlinx.coroutines.withContext
  * 这里只负责交互与调用 warpQuad。
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun PerspectiveCropScreen(
     bitmap: Bitmap,
     onCancel: () -> Unit,
     onConfirm: (Bitmap) -> Unit,
+    /** 不为 null 时多给一个「后台识别」入口：拉正后交给后台任务，识别完通知用户 */
+    onBackground: ((Bitmap) -> Unit)? = null,
 ) {
-    val image = remember(bitmap) { bitmap.asImageBitmap() }
-    val imgW = bitmap.width.toFloat()
-    val imgH = bitmap.height.toFloat()
+    // 手动纠偏：相机方向在个别机型/拍法下可能不对（issue #2，预览里图是倒的）
+    // 这里给一个不问缘由的「旋转 90°」：转完重新自动框选，再识别/后台识别都按转正后的图来
+    var quarter by remember(bitmap) { mutableStateOf(0) }
+    val shown = remember(bitmap, quarter) {
+        if (quarter == 0) bitmap else bitmap.rotated((quarter * 90).toFloat())
+    }
+    val image = remember(shown) { shown.asImageBitmap() }
+    val imgW = shown.width.toFloat()
+    val imgH = shown.height.toFloat()
 
     // 初始框：优先自动框住「有文字的区域」，识别不到内容才退回 4% 内缩
-    var quad by remember(bitmap) {
-        val auto = bitmap.detectContentBox()
+    var quad by remember(shown) {
+        val auto = shown.detectContentBox()
         val l = (auto?.left ?: 0.04f) * imgW
         val t = (auto?.top ?: 0.04f) * imgH
         val r = (auto?.right ?: 0.96f) * imgW
@@ -170,20 +182,26 @@ fun PerspectiveCropScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             WbText(
-                text = "拖动四个圆点贴住试卷四角；拍歪了也不用重拍",
+                text = "拖动四个圆点贴住试卷四角；方向不对就点「旋转 90°」",
                 fontSize = 12.sp,
                 color = c.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(12.dp))
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 com.chenzixin.wrongbook.ui.component.WbChip(
                     label = "重拍",
                     selected = false,
                     onClick = onCancel,
+                    onLight = true,
+                )
+                com.chenzixin.wrongbook.ui.component.WbChip(
+                    label = "旋转 90°",
+                    selected = false,
+                    onClick = { quarter = (quarter + 1) % 4 },
                     onLight = true,
                 )
                 com.chenzixin.wrongbook.ui.component.WbChip(
@@ -194,25 +212,45 @@ fun PerspectiveCropScreen(
                     },
                     onLight = true,
                 )
-                Spacer(Modifier.weight(1f))
-                com.chenzixin.wrongbook.ui.component.WbPrimaryButton(
-                    text = if (working) "处理中…" else "拉正并识别",
-                    onClick = {
-                        if (!working) {
-                            working = true
-                            scope.launch {
-                                val result = withContext(Dispatchers.Default) {
-                                    runCatching { bitmap.warpQuad(quad) }.getOrNull()
+                if (onBackground != null) {
+                    com.chenzixin.wrongbook.ui.component.WbChip(
+                        label = "后台识别",
+                        selected = false,
+                        onClick = {
+                            if (!working) {
+                                working = true
+                                scope.launch {
+                                    val result = withContext(Dispatchers.Default) {
+                                        runCatching { shown.warpQuad(quad) }.getOrNull()
+                                    }
+                                    working = false
+                                    if (result != null) onBackground(result)
                                 }
-                                working = false
-                                if (result != null) onConfirm(result)
                             }
-                        }
-                    },
-                    enabled = !working,
-                    fontSize = 14,
-                )
+                        },
+                        onLight = true,
+                    )
+                }
             }
+            Spacer(Modifier.height(10.dp))
+            com.chenzixin.wrongbook.ui.component.WbPrimaryButton(
+                text = if (working) "处理中…" else "拉正并识别",
+                onClick = {
+                    if (!working) {
+                        working = true
+                        scope.launch {
+                            val result = withContext(Dispatchers.Default) {
+                                runCatching { shown.warpQuad(quad) }.getOrNull()
+                            }
+                            working = false
+                            if (result != null) onConfirm(result)
+                        }
+                    }
+                },
+                enabled = !working,
+                modifier = Modifier.fillMaxWidth(),
+                fontSize = 14,
+            )
         }
     }
 }

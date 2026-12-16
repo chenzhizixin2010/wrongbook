@@ -29,6 +29,7 @@ class AppPrefs @Inject constructor(
     private val aiSearchKey = booleanPreferencesKey("ai_web_search")
     private val srKey = booleanPreferencesKey("super_resolution")
     private val ocrEngineKey = stringPreferencesKey("ocr_engine")
+    private val glmOcrKeyKey = stringPreferencesKey("glm_ocr_key_enc")
 
     /** 是否播放开屏动画，默认开。 */
     val splashEnabled: Flow<Boolean> = context.appDataStore.data.map { it[splashKey] ?: true }
@@ -59,6 +60,15 @@ class AppPrefs @Inject constructor(
     }
 
     /**
+     * GLM-OCR 的智谱 API Key 密文（Keystore 加密后的 `v1:` 串）。
+     *
+     * 明文只在内存中短暂出现；这里只存密文，日志、导出包、界面回显都不允许出现明文。
+     */
+    val glmOcrKeyEnc: Flow<String> = context.appDataStore.data.map {
+        it[glmOcrKeyKey] ?: ""
+    }
+
+    /**
      * 是否已经看过首次使用的用户指南，默认 false。
      *
      * 只在「看完」或「跳过」时置 true；升级上来的老用户没有这个键，会看一次，可跳过。
@@ -79,6 +89,11 @@ class AppPrefs @Inject constructor(
 
     suspend fun setOcrEngine(kind: OcrEngineKind) {
         context.appDataStore.edit { it[ocrEngineKey] = kind.name }
+    }
+
+    /** 传入 Keystore 加密后的密文；空串表示清除。 */
+    suspend fun setGlmOcrKeyEnc(encrypted: String) {
+        context.appDataStore.edit { it[glmOcrKeyKey] = encrypted }
     }
 
     suspend fun setSuperResolution(value: Boolean) {

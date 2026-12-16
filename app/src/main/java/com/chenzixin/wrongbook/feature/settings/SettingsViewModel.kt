@@ -8,6 +8,8 @@ import com.chenzixin.wrongbook.data.local.entity.ApiProfileEntity
 import com.chenzixin.wrongbook.data.prefs.ThemeMode
 import com.chenzixin.wrongbook.data.prefs.ThemePrefs
 import com.chenzixin.wrongbook.data.prefs.UiStyle
+import com.chenzixin.wrongbook.data.ocr.OcrTaskQueue
+import com.chenzixin.wrongbook.data.repository.QuestionRepository
 import com.chenzixin.wrongbook.data.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,6 +29,10 @@ class SettingsViewModel @Inject constructor(
     private val appPrefs: com.chenzixin.wrongbook.data.prefs.AppPrefs,
     private val superResolutionEngine: com.chenzixin.wrongbook.data.ml.SuperResolutionEngine,
     private val ppModels: com.chenzixin.wrongbook.data.ocr.PpOcrModelStore,
+    private val glmKey: com.chenzixin.wrongbook.data.ocr.GlmOcrKeyStore,
+    private val glmOcr: com.chenzixin.wrongbook.data.ocr.GlmOcrEngine,
+    private val taskQueue: OcrTaskQueue,
+    private val questionRepo: QuestionRepository,
 ) : ViewModel() {
 
     val splashEnabled: StateFlow<Boolean> = appPrefs.splashEnabled.stateIn(
@@ -104,6 +111,80 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { ppModels.deleteAll() }
             refreshPpStatus()
+        }
+    }
+
+    // ---------------------------------------------------------------- GLM-OCR（云端）
+
+    val glmKeyConfigured: StateFlow<Boolean> = glmKey.configured.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+
+    private val _glmTest = MutableStateFlow<String?>(null)
+    val glmTest: StateFlow<String?> = _glmTest.asStateFlow()
+
+    fun saveGlmKey(plain: String) {
+        viewModelScope.launch {
+            runCatching { glmKey.save(plain) }
+            _glmTest.value = null
+        }
+    }
+
+    fun clearGlmKey() {
+        viewModelScope.launch {
+            runCatching { glmKey.clear() }
+            _glmTest.value = null
+        }
+    }
+
+    /** 真调一次 GLM-OCR（会上传一张小图，可能产生极少量费用）。 */
+    fun testGlmOcr() {
+        _glmTest.value = "测试中…（会上传一张小图，可能产生少量费用）"
+        viewModelScope.launch {
+            _glmTest.value = when (val r = glmOcr.selfTest()) {
+                is WbResult.Ok -> r.value
+                is WbResult.Err -> r.message
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- 后台识别任务
+
+    /** 进行中的后台任务数。 */
+    val activeTasks: StateFlow<Int> = taskQueue.observeActiveCount().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = 0,
+    )
+
+    /** 批量重识别会处理多少道题：有图片、且不是「仅图片」题。 */
+    val reocrTargetCount: StateFlow<Int> = questionRepo.observeAll()
+        .map { list ->
+            list.count { it.question.imagePath.isNotBlank() && it.question.source != "SCAN_IMAGE" }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0,
+        )
+
+    private val _taskMessage = MutableStateFlow<String?>(null)
+    val taskMessage: StateFlow<String?> = _taskMessage.asStateFlow()
+
+    fun clearTaskMessage() {
+        _taskMessage.value = null
+    }
+
+    /** 把历史题目加入后台批量重识别队列（OCR 引擎用当前设置）。 */
+    fun startReocr() {
+        viewModelScope.launch {
+            when (val r = taskQueue.enqueueReocr()) {
+                is WbResult.Ok ->
+                    _taskMessage.value = "已加入后台任务：批量重识别，完成后会通知你（可在「识别任务」查看进度）"
+                is WbResult.Err -> _taskMessage.value = r.message
+            }
         }
     }
 

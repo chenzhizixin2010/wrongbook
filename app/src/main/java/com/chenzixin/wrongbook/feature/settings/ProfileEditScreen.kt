@@ -1,4 +1,4 @@
-﻿package com.chenzixin.wrongbook.feature.settings
+package com.chenzixin.wrongbook.feature.settings
 
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -100,7 +100,7 @@ fun ProfileEditScreen(
 
             WbSection(
                 header = "模型",
-                footer = "视觉模型留空 = 不支持识图，扫描流程将使用本地 OCR。",
+                footer = "视觉模型留空 = 不用 AI 识图，扫描改走当前 OCR 引擎（本地 ML Kit / PaddleOCR，或你选的云端 GLM-OCR）。",
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     WbTextField(

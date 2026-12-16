@@ -1,4 +1,4 @@
-﻿package com.chenzixin.wrongbook.ui.component
+package com.chenzixin.wrongbook.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,9 +46,12 @@ fun WbInputDialog(
     confirmText: String = "确定",
     initialValue: String = "",
     multiline: Boolean = false,
+    /** true = 密码样式（输入内容不显示明文），用于 API Key 等敏感值 */
+    obscure: Boolean = false,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val transformation = if (obscure) PasswordVisualTransformation() else VisualTransformation.None
     if (!visible) return
     var value by remember(visible) { mutableStateOf(initialValue) }
     val style = wbUiStyle()
@@ -66,6 +71,7 @@ fun WbInputDialog(
                     onValueChange = { value = it },
                     placeholder = placeholder,
                     singleLine = !multiline,
+                    visualTransformation = transformation,
                 )
             },
             confirmButton = {
@@ -113,6 +119,7 @@ fun WbInputDialog(
                         placeholder = placeholder,
                         modifier = Modifier.padding(horizontal = 16.dp),
                         singleLine = !multiline,
+                        visualTransformation = transformation,
                     )
                     Spacer(Modifier.height(18.dp))
                     Box(
@@ -172,6 +179,7 @@ fun WbInputDialog(
                     onValueChange = { value = it },
                     placeholder = placeholder,
                     singleLine = !multiline,
+                    visualTransformation = transformation,
                 )
                 Spacer(Modifier.height(18.dp))
                 Row(modifier = Modifier.fillMaxWidth()) {

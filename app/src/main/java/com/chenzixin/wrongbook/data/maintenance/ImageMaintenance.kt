@@ -9,8 +9,9 @@ import com.chenzixin.wrongbook.core.OrientationDetector
 import com.chenzixin.wrongbook.core.ImageUtils.toWebp
 import com.chenzixin.wrongbook.core.WbResult
 import com.chenzixin.wrongbook.data.local.QuestionImageStore
-import com.chenzixin.wrongbook.data.ocr.OcrEngine
+import com.chenzixin.wrongbook.data.ocr.RoutingOcrEngine
 import com.chenzixin.wrongbook.data.repository.QuestionRepository
+import com.chenzixin.wrongbook.domain.scan.OrientationChoice
 import com.chenzixin.wrongbook.di.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -35,7 +36,7 @@ import kotlinx.coroutines.withContext
 @Singleton
 class ImageMaintenance @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val ocr: OcrEngine,
+    private val ocr: RoutingOcrEngine,
     private val questionRepo: QuestionRepository,
     private val imageStore: QuestionImageStore,
     @IoDispatcher private val io: CoroutineDispatcher,
@@ -158,31 +159,30 @@ class ImageMaintenance @Inject constructor(
         val small = bitmap.scaledToMaxSide(1000)
         val landscape = small.width > small.height
 
-        // 1) OCR 打分
-        val candidates = if (landscape) listOf(0, 90, 180, 270) else listOf(0, 180)
-        var bestDeg = 0
-        var bestScore = -1
+        // 1) OCR 打分：只用本地引擎（这里的识别次数是 2~4 次，绝不能拿去打云端 GLM-OCR）
+        val candidates = OrientationChoice.candidates(portrait = !landscape)
+        val scores = mutableMapOf<Int, Int>()
         candidates.forEach { deg ->
             val rotated = if (deg == 0) small else small.rotated(deg.toFloat())
             val score = runCatching {
-                ocr.recognize(rotated).lines.sumOf { line -> line.text.count { it.isLetterOrDigit() } }
+                ocr.recognizeLocal(rotated).lines.sumOf { line -> line.text.count { it.isLetterOrDigit() } }
             }.getOrDefault(0)
-            if (score > bestScore) {
-                bestScore = score
-                bestDeg = deg
-            }
+            if (rotated !== small) rotated.recycle()
+            scores[deg] = score
         }
+        var bestDeg = OrientationChoice.choose(portrait = !landscape, scores = scores)
+        val bestScore = scores[bestDeg] ?: 0
 
         // 2) OCR 读不出东西时，用投影判断横/竖排
-        if (bestScore < MIN_OCR_CHARS) {
+        if (bestScore < OrientationChoice.MIN_GAIN_CHARS) {
             val vertical = runCatching {
                 val gray = small.toGrayscaleArray()
                 OrientationDetector.isVerticalText(gray, small.width, small.height)
             }.getOrDefault(false)
 
             if (vertical) {
-                // 竖向文字：在 90 与 270 之间再比一次（读不出就用 90）
-                bestDeg = if (bestScore > 0) bestDeg else 90
+                // 竖向文字：读不出字时按 90° 处理
+                bestDeg = 90
             } else if (!landscape) {
                 bestDeg = 0
             }
@@ -206,9 +206,6 @@ class ImageMaintenance @Inject constructor(
     }
 
     companion object {
-        /** OCR 总共读不到这么多字符时，认为打分不可信 */
-        const val MIN_OCR_CHARS = 8
-
         /**
          * 由主图相对路径推导缩略图路径（纯函数，可单测）。
          *

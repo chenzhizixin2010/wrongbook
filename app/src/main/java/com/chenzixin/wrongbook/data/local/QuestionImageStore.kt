@@ -2,6 +2,7 @@ package com.chenzixin.wrongbook.data.local
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import com.chenzixin.wrongbook.core.ImageUtils.cropToNormalized
 import com.chenzixin.wrongbook.core.ImageUtils.toPaperClean
 import com.chenzixin.wrongbook.core.ImageUtils.scaledToMaxSide
@@ -93,6 +94,46 @@ class QuestionImageStore @Inject constructor(
             }
         }
 
+    /**
+     * 后台识别：把整页图暂存到 `filesDir/tasks/`，返回相对路径。
+     * 识别完成后由任务队列删除；失败时保留，方便「重试」。
+     */
+    suspend fun saveTaskPage(source: Bitmap): WbResult<String> = withContext(io) {
+        runCatchingWb("页面图片保存失败") {
+            val name = UUID.randomUUID().toString()
+            val dir = File(context.filesDir, DIR_TASKS).apply { if (!exists()) mkdirs() }
+            val full = source.scaledToMaxSide(TASK_MAX_SIDE)
+            val file = File(dir, "$name.webp")
+            file.writeBytes(full.toWebp(quality = 88))
+            if (full !== source) full.recycle()
+            "$DIR_TASKS/${file.name}"
+        }
+    }
+
+    /** 读取本机图片为 Bitmap（后台 OCR / 批量重识别用）；文件不存在或解不出来返回 null。 */
+    suspend fun loadBitmap(relativePath: String, maxSide: Int = 2400): Bitmap? = withContext(io) {
+        runCatching {
+            val file = File(context.filesDir, relativePath)
+            if (!file.exists() || file.length() == 0L) {
+                null
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    null
+                } else {
+                    val longest = maxOf(bounds.outWidth, bounds.outHeight)
+                    var sample = 1
+                    while (longest / sample > maxSide * 2) sample *= 2
+                    BitmapFactory.decodeFile(
+                        file.absolutePath,
+                        BitmapFactory.Options().apply { inSampleSize = sample },
+                    )
+                }
+            }
+        }.getOrNull()
+    }
+
     /** 删题时清理图片；失败不抛（文件被占用不值得阻塞主流程）。 */
     suspend fun delete(paths: List<String>): Unit = withContext(io) {
         paths.filter { it.isNotBlank() }.forEach { relative ->
@@ -108,8 +149,10 @@ class QuestionImageStore @Inject constructor(
     private companion object {
         const val DIR_QUESTIONS = "questions"
         const val DIR_FIGURES = "figures"
+        const val DIR_TASKS = "tasks"
         const val FIGURE_MAX_SIDE = 2000
         const val MAX_SIDE = 1600
+        const val TASK_MAX_SIDE = 1600
         const val THUMB_SIDE = 200
     }
 }

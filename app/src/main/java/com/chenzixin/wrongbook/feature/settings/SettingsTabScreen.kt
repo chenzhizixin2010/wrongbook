@@ -1,5 +1,10 @@
 package com.chenzixin.wrongbook.feature.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,11 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.chenzixin.wrongbook.BuildConfig
 import com.chenzixin.wrongbook.data.prefs.ThemeMode
@@ -38,6 +45,7 @@ import com.chenzixin.wrongbook.ui.component.WbBadge
 import com.chenzixin.wrongbook.ui.component.WbDivider
 import com.chenzixin.wrongbook.ui.component.WbHintBar
 import com.chenzixin.wrongbook.ui.component.WbIcon
+import com.chenzixin.wrongbook.ui.component.WbInputDialog
 import com.chenzixin.wrongbook.ui.component.WbListRow
 import com.chenzixin.wrongbook.ui.component.WbSwitchRow
 import com.chenzixin.wrongbook.ui.component.WbPageHeader
@@ -71,8 +79,10 @@ fun SettingsTabScreen(
     onOpenAboutDev: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenBanks: () -> Unit,
+    onOpenTasks: () -> Unit = {},
 ) {
     val vm: SettingsViewModel = hiltViewModel()
+    val context = LocalContext.current
     val profiles by vm.profiles.collectAsState()
     val themeMode by vm.themeMode.collectAsState()
     val uiStyle by vm.uiStyle.collectAsState()
@@ -86,6 +96,16 @@ fun SettingsTabScreen(
     val ocrEngine by vm.ocrEngine.collectAsState()
     val ppStatus by vm.ppStatus.collectAsState()
     val ppBusy by vm.ppBusy.collectAsState()
+    val glmKeyConfigured by vm.glmKeyConfigured.collectAsState()
+    val glmTest by vm.glmTest.collectAsState()
+    val activeTasks by vm.activeTasks.collectAsState()
+    val reocrCount by vm.reocrTargetCount.collectAsState()
+    val taskMessage by vm.taskMessage.collectAsState()
+    var showGlmKeyDialog by remember { mutableStateOf(false) }
+    var showReocrConfirm by remember { mutableStateOf(false) }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { vm.startReocr() }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
     var showStyleDialog by remember { mutableStateOf(false) }
@@ -205,7 +225,9 @@ fun SettingsTabScreen(
 
         WbSection(
             header = "OCR 引擎",
-            footer = "PaddleOCR 需要先下载模型（约 15MB）；未下载或加载失败时会自动回退 ML Kit，扫描不会中断。",
+            footer = "本地引擎：ML Kit 随包内置、离线可用；PaddleOCR 需先下载模型（约 15MB）。" +
+                "GLM-OCR 是智谱云端服务：图片会上传、按量计费（约 0.2 元/百万 Token），需单独填写 API Key；" +
+                "未填或调用失败时自动回退本地 ML Kit。",
         ) {
             OcrEngineKind.entries.forEach { kind ->
                 WbListRow(
@@ -225,6 +247,30 @@ fun SettingsTabScreen(
                     },
                 )
             }
+            WbListRow(
+                title = "GLM-OCR API Key",
+                subtitle = if (glmKeyConfigured) {
+                    "已配置（Keystore 加密保存，不回显）"
+                } else {
+                    "未配置 · 点此填写智谱开放平台 API Key（open.bigmodel.cn）"
+                },
+                showDivider = true,
+                onClick = { showGlmKeyDialog = true },
+            )
+            if (glmKeyConfigured) {
+                WbListRow(
+                    title = "清除 GLM-OCR API Key",
+                    subtitle = "清除后 GLM-OCR 自动回退本地 ML Kit",
+                    showDivider = true,
+                    onClick = vm::clearGlmKey,
+                )
+            }
+            WbListRow(
+                title = "测试 GLM-OCR",
+                subtitle = glmTest ?: "会上传一张小图真实调用一次，可能产生极少量费用",
+                showDivider = true,
+                onClick = vm::testGlmOcr,
+            )
             WbListRow(
                 title = "PaddleOCR 模型",
                 subtitle = if (ppBusy) "$ppStatus（下载中，可返回，后台继续）" else ppStatus,
@@ -279,6 +325,30 @@ fun SettingsTabScreen(
                 onClick = onOpenBanks,
             )
             WbListRow(
+                title = "识别任务",
+                subtitle = if (activeTasks > 0) {
+                    "后台任务进行中：$activeTasks 个（点这里看进度/结果）"
+                } else {
+                    "后台识别、批量重识别的队列与结果"
+                },
+                showDivider = true,
+                onClick = onOpenTasks,
+            )
+            WbListRow(
+                title = "批量重新识别历史题目",
+                subtitle = if (reocrCount > 0) {
+                    "共 $reocrCount 道带图题；用当前 OCR 引擎（${ocrEngine.label}）在后台重跑 OCR 原文，不覆盖 AI 整理结果"
+                } else {
+                    "暂无可重识别的带图题目（「仅图片」题会跳过）"
+                },
+                showDivider = true,
+                onClick = if (reocrCount > 0) {
+                    { showReocrConfirm = true }
+                } else {
+                    null
+                },
+            )
+            WbListRow(
                 title = "重新处理题目图片",
                 subtitle = when (val p = reprocess) {
                     null -> "统一摆正、白底黑字；会覆盖现有图片，建议先导出备份"
@@ -297,6 +367,13 @@ fun SettingsTabScreen(
             WbHintBar(
                 text = reprocessMessage.orEmpty(),
                 onClick = vm::clearReprocessMessage,
+            )
+        }
+
+        if (taskMessage != null) {
+            WbHintBar(
+                text = taskMessage.orEmpty(),
+                onClick = vm::clearTaskMessage,
             )
         }
 
@@ -342,11 +419,53 @@ fun SettingsTabScreen(
         }
 
         WbText(
-            text = "Errata 不会上传题目图片；只有你主动使用 AI 功能时才会发送文本。",
+            text = "默认只在本机处理。若你配置了 AI 视觉模型，或把 OCR 引擎切到 GLM-OCR，" +
+                "扫描识图会把图片发送给对应服务商（按量计费）—— 每次拍照前都会先确认；选「仅用本地」就不会上传。",
             modifier = Modifier.padding(horizontal = 28.dp, vertical = 10.dp),
             fontSize = 11.sp,
             lineHeight = 16.sp,
             color = c.secondaryLabel,
+        )
+    }
+
+    if (showReocrConfirm) {
+        val cloudNote = if (ocrEngine == OcrEngineKind.GLM && glmKeyConfigured) {
+            "当前 OCR 引擎是 GLM-OCR（智谱云端）：每道题都会上传一次图片并按量计费（做之前想清楚）。"
+        } else {
+            "当前 OCR 引擎是「${ocrEngine.label}」，只在本机运行，不产生 API 费用。"
+        }
+        WbAlertDialog(
+            visible = true,
+            title = "批量重新识别历史题目？",
+            message = "将对 $reocrCount 道带图题重新跑一遍 OCR，只更新「OCR 原文」，不覆盖 AI 整理后的题干；" +
+                "「仅图片」题会跳过。\n\n$cloudNote\n\n任务在后台分小批执行，可在「识别任务」看进度，完成后系统通知。",
+            confirmText = "开始重识别",
+            onConfirm = {
+                showReocrConfirm = false
+                val needPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+                if (needPermission) {
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    vm.startReocr()
+                }
+            },
+            onDismiss = { showReocrConfirm = false },
+        )
+    }
+
+    if (showGlmKeyDialog) {
+        WbInputDialog(
+            visible = true,
+            title = "GLM-OCR API Key",
+            placeholder = "粘贴智谱开放平台 API Key（只存密文，不回显）",
+            obscure = true,
+            onConfirm = { key ->
+                showGlmKeyDialog = false
+                vm.saveGlmKey(key)
+            },
+            onDismiss = { showGlmKeyDialog = false },
         )
     }
 

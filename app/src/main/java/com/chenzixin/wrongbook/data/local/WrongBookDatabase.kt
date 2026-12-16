@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import com.chenzixin.wrongbook.data.local.dao.ApiProfileDao
 import com.chenzixin.wrongbook.data.local.dao.ChatDao
+import com.chenzixin.wrongbook.data.local.dao.OcrTaskDao
 import com.chenzixin.wrongbook.data.local.dao.QuestionDao
 import com.chenzixin.wrongbook.data.local.dao.QuestionImageDao
 import com.chenzixin.wrongbook.data.local.dao.QuestionTagCrossRefDao
@@ -11,6 +12,7 @@ import com.chenzixin.wrongbook.data.local.dao.TagDao
 import com.chenzixin.wrongbook.data.local.entity.ApiProfileEntity
 import com.chenzixin.wrongbook.data.local.entity.ChatMessageEntity
 import com.chenzixin.wrongbook.data.local.entity.ChatSessionEntity
+import com.chenzixin.wrongbook.data.local.entity.OcrTaskEntity
 import com.chenzixin.wrongbook.data.local.entity.QuestionEntity
 import com.chenzixin.wrongbook.data.local.entity.QuestionImageEntity
 import com.chenzixin.wrongbook.data.local.entity.QuestionTagCrossRef
@@ -32,8 +34,9 @@ import com.chenzixin.wrongbook.data.local.entity.TagEntity
         ChatSessionEntity::class,
         ChatMessageEntity::class,
         QuestionImageEntity::class,
+        OcrTaskEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class WrongBookDatabase : RoomDatabase() {
@@ -48,4 +51,6 @@ abstract class WrongBookDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
 
     abstract fun questionImageDao(): QuestionImageDao
+
+    abstract fun ocrTaskDao(): OcrTaskDao
 }

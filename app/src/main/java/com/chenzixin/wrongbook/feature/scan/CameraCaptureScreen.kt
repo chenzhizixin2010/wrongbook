@@ -95,11 +95,12 @@ import kotlin.math.min
 fun CameraCaptureScreen(
     onDone: (Int) -> Unit,
     onBack: () -> Unit,
+    imageOnly: Boolean = false,
     vm: ScanViewModel = hiltViewModel(),
 ) {
     // 相机永远是深色场景：局部套一套深色 Miuix 色板，保证 onSurface/Button 都是浅色。
     MiuixTheme(colors = darkColorScheme()) {
-        CameraCaptureContent(onDone = onDone, onBack = onBack, vm = vm)
+        CameraCaptureContent(onDone = onDone, onBack = onBack, imageOnly = imageOnly, vm = vm)
     }
 }
 
@@ -107,13 +108,17 @@ fun CameraCaptureScreen(
 private fun CameraCaptureContent(
     onDone: (Int) -> Unit,
     onBack: () -> Unit,
+    imageOnly: Boolean,
     vm: ScanViewModel,
 ) {
     val state by vm.state.collectAsState()
+    val plan by vm.plan.collectAsState()
     val context = LocalContext.current
     val c = MiuixTheme.colorScheme
     CameraSystemBars()
     var cropBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    // null = 还没选；true = 允许云端；false = 本次仅本地（不再弹确认）
+    var cloudAllowed by remember { mutableStateOf<Boolean?>(null) }
     var permissionGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -123,10 +128,21 @@ private fun CameraCaptureContent(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted -> permissionGranted = granted }
+    // 后台识别：Android 13+ 先要通知权限；拒绝也照样排任务，只是完成时没有系统通知
+    var pendingBackground by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        pendingBackground?.let { bmp -> vm.startBackgroundScan(bmp, allowCloud = cloudAllowed != false) }
+        pendingBackground = null
+    }
 
     LaunchedEffect(state.stage) {
-        if (state.stage == ScanViewModel.Stage.Done) {
-            onDone(state.savedCount)
+        when (state.stage) {
+            ScanViewModel.Stage.Done -> onDone(state.savedCount)
+            // 后台识别已入队：回到扫描 Tab，不用干等
+            ScanViewModel.Stage.Queued -> onBack()
+            else -> Unit
         }
     }
 
@@ -138,7 +154,19 @@ private fun CameraCaptureContent(
                 onCancel = { cropBitmap = null },
                 onConfirm = { warped ->
                     cropBitmap = null
-                    vm.onCaptured(warped)
+                    vm.onCaptured(warped, allowCloud = cloudAllowed != false)
+                },
+                onBackground = { warped ->
+                    cropBitmap = null
+                    val needPermission = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    if (needPermission) {
+                        pendingBackground = warped
+                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        vm.startBackgroundScan(warped, allowCloud = cloudAllowed != false)
+                    }
                 },
             )
 
@@ -149,7 +177,10 @@ private fun CameraCaptureContent(
             state.stage == ScanViewModel.Stage.Idle ||
                 state.stage == ScanViewModel.Stage.Recognizing -> CameraStage(
                 stage = state.stage,
-                onCaptured = { bmp -> cropBitmap = bmp },
+                imageOnly = imageOnly,
+                onCaptured = { bmp ->
+                    if (imageOnly) vm.saveImageOnly(bmp) else cropBitmap = bmp
+                },
                 onError = vm::onError,
                 onBack = onBack,
             )
@@ -227,6 +258,23 @@ private fun CameraCaptureContent(
             )
         }
 
+        // 拍照前先问一次：本次会不会花 API 钱、要不要只走本地。
+        // 「仅用本地」是安全默认（点空白处/返回也按仅本地处理），不会因为手滑产生费用。
+        if (!imageOnly && state.stage == ScanViewModel.Stage.Idle &&
+            plan.usesCloud && cloudAllowed == null
+        ) {
+            WbAlertDialog(
+                visible = true,
+                title = "本次识别会调用云端",
+                message = "按当前设置，本次识别会调用 ${plan.cloudDetail}，图片会上传到对应服务商，" +
+                    "可能产生 API 费用。\n\n选「仅用本地」：本次只用本机 OCR，不上传、不调用任何云端模型。",
+                confirmText = "继续（云端）",
+                dismissText = "仅用本地",
+                onConfirm = { cloudAllowed = true },
+                onDismiss = { cloudAllowed = false },
+            )
+        }
+
         if (state.stage == ScanViewModel.Stage.Saving) {
             Box(
                 modifier = Modifier
@@ -275,7 +323,7 @@ private fun PermissionRequest(onRequest: () -> Unit) {
             )
             Spacer(Modifier.height(7.dp))
             WbText(
-                text = "只用于拍摄错题；识别在本机完成，不会上传图片。",
+                text = "只用于拍摄错题照片。是否上传图片由你选择的识别方式决定：在拍照后的确认弹窗里选「仅用本地」就不会上传任何图片。",
                 fontSize = 12.5.sp,
                 lineHeight = 18.sp,
                 color = c.onSurface.copy(alpha = 0.68f),
@@ -319,6 +367,7 @@ private val PreviewCaptureSelector: ResolutionSelector = ResolutionSelector.Buil
 @Composable
 private fun CameraStage(
     stage: ScanViewModel.Stage,
+    imageOnly: Boolean,
     onCaptured: (android.graphics.Bitmap) -> Unit,
     onError: (String) -> Unit,
     onBack: () -> Unit,
@@ -407,7 +456,7 @@ private fun CameraStage(
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 WbText(
-                    text = "整页入框 · 四角可见",
+                    text = if (imageOnly) "只存图片 · 不识别" else "整页入框 · 四角可见",
                     fontSize = 11.5.sp,
                     color = c.onSurface.copy(alpha = 0.85f),
                 )
@@ -507,7 +556,7 @@ private fun CameraStage(
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 WbText(
-                    text = "点按拍摄",
+                    text = if (imageOnly) "点按保存图片" else "点按拍摄",
                     fontSize = 11.5.sp,
                     color = c.onSurface.copy(alpha = 0.85f),
                 )
@@ -583,6 +632,16 @@ private fun SelectionStage(
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
+            // 识别方式如实显示：本地 / 云端（云端的会明确标出可能产生费用）
+            if (state.engine.isNotBlank()) {
+                WbText(
+                    text = "识别方式：" + state.engine +
+                        if (state.cloudUsed) "（已调用云端，可能产生费用）" else "（本地，不上传）",
+                    fontSize = 11.sp,
+                    color = colors.secondaryLabel,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -217,10 +217,12 @@ private fun ScanSection() {
     ) {
         GuideBullet("拍之前：铺平纸张、光线均匀，四个角都留在画面里。")
         GuideBullet("快门之后先拖四角把纸拉正；确认后才开始识别。")
-        GuideBullet("配了视觉模型就先用 AI 识图切题，失败会自动退回本地 OCR，页面上会标明本次来源。")
+        GuideBullet("配了视觉模型就先用 AI 识图切题（会上传图片、可能计费；拍照前会先让你确认），失败会自动退回 OCR，页面上会标明本次来源是本地还是云端。")
+        GuideBullet("设置 → OCR 引擎可选 ML Kit / PaddleOCR（本地）或 GLM-OCR（智谱云端，按量计费、需单独填 API Key）；云端失败自动回退本地 ML Kit。")
         GuideBullet("识别结果里点按框选，也可以全选、反选或重拍；只有选中的题会存进题库。")
         GuideBullet("入库前可以现场新建标签，顺手套上分类。")
-        GuideBullet("识别与 OCR 都在本机完成，扫描的图片不会上传。", showDivider = false)
+        GuideBullet("来不及等识别？拍完点「后台识别」：识别完自动入库并打「后台识别」标签，完成后发系统通知；想完全跳过 OCR 就点「只存图片」，会打「仅图片」标签。")
+        GuideBullet("没配视觉模型、OCR 引擎也没切到 GLM-OCR 时，识别与 OCR 都在本机完成，扫描的图片不会上传。历史题目可在 设置 → 批量重新识别历史题目 里重跑 OCR。", showDivider = false)
     }
 }
 

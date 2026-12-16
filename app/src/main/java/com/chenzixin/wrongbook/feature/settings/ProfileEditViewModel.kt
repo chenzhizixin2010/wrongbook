@@ -209,7 +209,7 @@ class ProfileEditViewModel @Inject constructor(
             return
         }
         if (s.visionModel.isBlank()) {
-            _state.update { it.copy(message = "视觉模型留空，扫描时只会用本地 OCR。先填上模型名（如 deepseek-flash）") }
+            _state.update { it.copy(message = "视觉模型留空，扫描不会用 AI 识图，会改用当前 OCR 引擎。想提高切题准确率请填上模型名（如 deepseek-flash）") }
             return
         }
         _state.update { it.copy(visionTesting = true, message = null) }
